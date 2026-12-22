@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elephant Tromp Stomp</title>
+<meta name="claude:search" content="A 3D browser game, Katamari-style with real-time-strategy overhead controls. You command a woolly elephant-mammoth hybrid: click to move, stomp things flat, eat them with the trunk, grow and transform from a calf in a meadow to a cosmic mammoth that swallows the Earth, the Sun and the universe.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Asap+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view. Click the ground to walk, click a thing to stomp it."></canvas>
+<div id="hud" hidden>
+  <header>
+    <div id="quest"><b id="qname"></b><span id="qtext"></span></div>
+    <div id="combo"></div>
+    <nav><button id="bpause">Pause</button><button id="bmute" aria-pressed="false">Sound on</button></nav>
+  </header>
+  <div id="log" aria-live="off"></div>
+  <div id="arrow" aria-hidden="true"><i></i><span></span></div>
+  <div id="tip" aria-hidden="true"></div>
+  <footer>
+    <canvas id="map" width="168" height="168" aria-label="Minimap. Click to walk there."></canvas>
+    <div id="body"><div class="row"><b id="form"></b><span id="tall"></span></div><div id="bar"><i></i></div><div class="row small"><span id="hint"></span><span id="clock"></span></div></div>
+    <div id="cmds">
+      <button data-a="slam"><b>Mega stomp</b><kbd>Space</kbd><i></i></button>
+      <button data-a="charge"><b>Charge</b><kbd>Q</kbd><i></i></button>
+      <button data-a="trumpet"><b>Trumpet</b><kbd>E</kbd><i></i></button>
+    </div>
+  </footer>
+</div>
+<div id="card" hidden><h2></h2><p></p></div>
+<main id="title">
+  <h1>Elephant<br>Tromp<br>Stomp</h1>
+  <p>Part elephant, part mammoth, all appetite. Stomp it flat, eat it, grow. Keep going until there is no universe left.</p>
+  <button id="play" disabled>Waking the calf</button>
+  <ul><li><b>Click or tap</b> to walk, or to stomp a thing</li><li><b>Hold</b> to steer. <b>Shift-click</b> to queue orders</li><li><b>Scroll or pinch</b> to zoom, <b>right-drag</b> to turn the view</li></ul>
+</main>
+<section id="end" hidden><h2>You swallowed the universe</h2><p id="endp"></p><ol id="menu"></ol><button id="again">Burp out a new one</button></section>
+<section id="paused" hidden><h2>Paused</h2><button id="resume">Keep stomping</button><button id="restart" class="plain">Start over</button></section>
+<section id="fail" hidden><h2>The mammoth needs WebGL 2</h2><p id="failp">This browser could not start 3D graphics. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.</p></section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
