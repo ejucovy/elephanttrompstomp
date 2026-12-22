@@ -11,6 +11,9 @@ export let bumps = []; // [x,y,z,angle]: places guaranteed to be dry land
 const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export const land = n => { let h = fb(n.x * 2.6 + 31, n.y * 2.6 + 57, n.z * 2.6 + 11, 5) + 0.015; for (const b of bumps) h += 0.3 * sm(Math.cos(b[3] * 1.5), Math.cos(b[3]), n.x * b[0] + n.y * b[1] + n.z * b[2]); return h; }; // > 0.5 is land
 export const wet = n => fb(n.x * 4.1 + 71, n.y * 4.1 + 13, n.z * 4.1 + 37, 3) - (bumps[0] ? .22 * sm(Math.cos(.42), Math.cos(.12), n.y) : 0), cold = n => Math.abs(n.x) + (wet(n) - 0.5) * 0.12 > 0.84;
+// The waterline as drawn, ragged edge included. Above .498 is dry; below it the sea deepens with the difference.
+export const shore = n => land(n) + (fb(n.x * R * .011 + 9, n.y * R * .011 + 9, n.z * R * .011 + 9, 4) - .5) * .05 + (fb(n.x * R * .09, n.y * R * .09, n.z * R * .09, 4) - .5) * .012;
+export const DEEP = 300, depth = n => Math.max(0, (.498 - shore(n)) * DEEP);
 // The same functions in GLSL, bit for bit.
 export const LANDGLSL = /* glsl */`
 uniform int uSeed;uniform vec4 uBumps[14];
@@ -61,7 +64,7 @@ export function buildWorld(s, radOf) {
   for (const [city, d0, d1, gap] of [[1, 720, 1000, 480], [0, 500, 3300, 260], [1, 1500, 3200, 480], [0, 700, 3300, 260], [0, 700, 3300, 240], [0, 700, 3300, 240]]) { const c = pick(d0, d1, gap); if (c) add(c, !!city); }
   const names = ['Little Tusk', 'Great Stompton', 'Peanut Falls', 'New Trumpet', 'Mudwick', 'Lower Trample', 'Ivoryville']; places.forEach((p, i) => p.name = names[i]);
   let ev = null; for (const gap of [560, 480, 420, 360]) if (!ev) for (let k = 0; k < 2500 && !ev; k++) { const c = n(1500 + r() * 1700, r() * 6.283); if (places.every(p => c.angleTo(p.n) * R > gap + p.r)) ev = c; } ev = ev || n(2600, 1);
-  bumps.push([0, 1, 0, 190 / R]); for (const p of places) bumps.push([p.n.x, p.n.y, p.n.z, p.r * 1.12 / R]); bumps.push([ev.x, ev.y, ev.z, 420 / R]);
+  bumps.push([0, 1, 0, 190 / R]); for (const p of places) bumps.push([p.n.x, p.n.y, p.n.z, p.r * 1.12 / R]); bumps.push([ev.x, ev.y, ev.z, 420 / R]); { const a = places[0].n, b = places.find(p => p.city).n, w = new T.Vector3(); for (const t of [.3, .5, .7, .86]) { w.copy(a).lerp(b, t).normalize(); bumps.push([w.x, w.y, w.z, 105 / R]); } }
   const put = (id, key, size, q, o = {}) => fixed.push({ id, type: TOWN[key], s: size, q, rad: radOf(TOWN[key].id) * size, ...o }), sp = (id, key, size, x, z, o = {}) => fixed.push({ id, type: TOWN[key], s: size, x, z, a: r() * 6.283, space: true, rad: radOf(TOWN[key].id) * size, ...o });
   const ba = r() * 6.283; put('L.barn', 'barn', 5.4, spot(new T.Quaternion(), Math.cos(ba) * 46, Math.sin(ba) * 46, r() * 6.283, new T.Quaternion()), { mark: 1 }); put('L.everest', 'everest', 800, frameAt(ev), { mark: 1 });
   places.forEach((p, i) => settle(p, i, put, r));
@@ -96,7 +99,7 @@ export class Stream {
     const r = rng(hash(t.i, a, b, c)), n = Math.floor(t.exp + r()), own = []; for (let k = 0; k < n; k++) {
       const s = t.s0 + r() * (t.s1 - t.s0), rad = this.radOf(t.id) * s, u0 = r(), v0 = r(), ya = r() * 6.283, id = `${t.key}.${key}.${k}`, rec = { id, type: t, s, rad, space: t.space }; let at;
       if (t.space) { const m = Math.min(.48, rad / t.cell); rec.x = (a + m + u0 * (1 - 2 * m)) * t.cell; rec.z = (b + m + v0 * (1 - 2 * m)) * t.cell; rec.a = ya; at = Math.hypot(rec.x - SUN[0], rec.z - SUN[1]); if (t.where === 'solar' ? at > SOLAR : at < SOLAR) continue; if (Math.hypot(rec.x, rec.z) < R + 1500 + rad) continue; }
-      else { const N = 2 ** t.L, m = Math.min(.48, rad / R / (2 / N) * 1.9), v = dir(a, (b + m + u0 * (1 - 2 * m)) / N * 2 - 1, (c + m + v0 * (1 - 2 * m)) / N * 2 - 1, new T.Vector3()); rec.n = v; const h = t.air ? 1 : land(v), w = t.where;
+      else { const N = 2 ** t.L, m = Math.min(.48, rad / R / (2 / N) * 1.9), v = dir(a, (b + m + u0 * (1 - 2 * m)) / N * 2 - 1, (c + m + v0 * (1 - 2 * m)) / N * 2 - 1, new T.Vector3()); rec.n = v; const h = t.air ? 1 : shore(v), w = t.where;
         if (t.air ? 0 : (w === 'sea' || w === 'coldsea') ? h > .485 : h < .515) continue; if (!t.air) { if (w === 'cold' ? !cold(v) : w === 'coldsea' ? Math.abs(v.x) < .6 : (w !== 'any' && w !== 'sea' && cold(v))) continue; if (w === 'dry' && wet(v) < .52) continue; if (w === 'green' && wet(v) > .54) continue;
           if (places.some(p => v.angleTo(p.n) * R < p.r + rad + 3)) continue; if (v.angleTo(Y) * R < (s > 6 ? 62 : 3) + rad) continue; } rec.q = frameAt(v, ya); }
       if (own.some(o => t.space ? Math.hypot(o.x - rec.x, o.z - rec.z) < o.rad + rad + .1 * s : o.n.angleTo(rec.n) * R < o.rad + rad + .1 * s) || this.blocked(rec, t.air)) continue; own.push(rec);

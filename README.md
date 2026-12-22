@@ -17,13 +17,18 @@ npm start            # serves http://localhost:8080 (any static file server work
 | Shift-click | Queue orders |
 | WASD or arrows | Walk |
 | Space, Q, E | Mega stomp, charge, trumpet |
+| G | Pick something up with the trunk, again to throw it |
 | F | Open the evolution tree |
 | Scroll or pinch, right-drag | Zoom, turn the view |
 | Esc, M | Pause, mute |
 
 **World.** One seeded planet you can walk all the way round, streamed in as you go, and then the space it hangs in. There are no levels. At about 11,000 km tall, mega stomp cracks the Earth and you carry on from there. Wild things grow back; towns do not.
 
-**Evolution.** Every bite earns evo points. Seven body parts each fork into two lines, and every part changes both the sculpted body and the stats. Swap between parts you own at any time.
+**Loose things.** Bales, boulders, cars and even moons that are too big to eat roll or slide when you push them, and stay where you leave them. Thrown things damage what they hit. A stomped hydrant sprays water for good.
+
+**Water.** The sea has a depth. You can wade as far as your legs allow; webbed feet let you swim and water-strider feet let you walk on top.
+
+**Evolution.** Every bite earns evo points. Eight body parts each fork into two lines, and every part changes both the sculpted body and the stats. Swap between parts you own at any time.
 
 **Saves.** Autosave every 10 seconds, three slots, and a save code you can paste on another device (Esc, then Save or load).
 
@@ -53,6 +58,7 @@ node tools/check-models.mjs            # every model builds with valid geometry
 node tools/world-test.mjs              # geometry maths, and the same seed gives the same world (no browser)
 node tools/collision-test.mjs 1        # random bodies charging at walls; an independent check looks for overlaps
 node tools/input-test.mjs              # controls, evolution and saves on the real page
+node tools/toss-test.mjs /tmp          # rolling, throwing, hydrants, water, and getting out of tight spots
 node tools/shot.mjs /tmp run:77        # a bot plays seed 77 to the win screen, checking for overlap every frame
 node tools/shot.mjs /tmp at:city:12    # screenshot a place at a size
 ```

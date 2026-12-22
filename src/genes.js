@@ -1,6 +1,6 @@
-// The evolution tree. Seven body parts, each forking into two lines of descent. Buy parts with evo points, wear any you own.
+// The evolution tree. Eight body parts, each forking into two lines of descent. Buy parts with evo points, wear any you own.
 // stat keys multiply or add onto BASE; look keys drive the sculptor in elephant.js
-export const BASE = { hp: 100, armor: 0, speed: 1, limit: 1.2, growth: 1, ep: 1, reach: 2.3, stomp: 1, slam: 1, charge: 1, horn: 1, regen: 0, sneak: 1, cool: 1, spikes: 0, back: 0 };
+export const BASE = { hp: 100, armor: 0, speed: 1, limit: 1.2, growth: 1, ep: 1, reach: 2.3, stomp: 1, slam: 1, charge: 1, horn: 1, regen: 0, sneak: 1, cool: 1, spikes: 0, back: 0, swim: 0, skate: 0, sea: 1 };
 export const PARTS = [
   { id: 'tusk', name: 'Tusks', root: 'Milk tusks', a: [['lance', 'Ivory lances', 'Long, straight and rude. Charge goes further and hits harder.', 40, { charge: 1.35 }], ['quad', 'Four tusks', 'A second pair from the lower jaw. Stomp things a size class above you.', 220, { limit: 1.38, charge: 1.35 }]],
     b: [['spiral', 'Mammoth spirals', 'Great curling sweeps. Everyday stomps reach wider.', 45, { stomp: 1.3 }], ['shovel', 'Shovel jaw', 'A flat scoop of a mouth. Every bite grows you more.', 240, { growth: 1.3, stomp: 1.15 }]] },
@@ -13,6 +13,8 @@ export const PARTS = [
     b: [['snug', 'Snug ears', 'Small and warm. You heal as you walk.', 30, { regen: 1.2 }], ['radar', 'Bat ears', 'Hears dinner before dinner hears you. Prey notices you late.', 160, { regen: 1.2, sneak: .35 }]] },
   { id: 'legs', name: 'Legs', root: 'Stubby legs', a: [['pillar', 'Pillar legs', 'Thick as oaks. Mega stomps spread wider.', 45, { slam: 1.25 }], ['quake', 'Quake feet', 'Feet like anvils. Everything you do lands harder.', 240, { slam: 1.6, stomp: 1.25 }]],
     b: [['runner', 'Runner legs', 'Longer and leaner. Clearly faster.', 45, { speed: 1.2 }], ['stilt', 'Stilt legs', 'Tall, strange and very quick. You can also stomp taller things.', 230, { speed: 1.38, limit: 1.28 }]] },
+  { id: 'feet', name: 'Feet', root: 'Round feet', a: [['web', 'Webbed feet', 'Paddles between the toes. Deep water no longer stops you: swim across it.', 60, { swim: 1, sea: .8 }], ['otter', 'Otter paddles', 'Great broad fins. You swim faster than you walk.', 200, { swim: 1, sea: 1.5 }]],
+    b: [['skater', 'Water-strider feet', 'Splayed insect toes that never break the surface. Walk on water.', 90, { skate: 1 }], ['storm', 'Storm striders', 'Skims the sea at a sprint, and mega stomps throw up a wave.', 260, { skate: 1, sea: 1.6, slam: 1.2 }]] },
   { id: 'back', name: 'Back', root: 'Smooth back', a: [['hump', 'Fat hump', 'Stores what you eat. Grow faster.', 50, { growth: 1.18 }], ['humps', 'Twin humps', 'Twice the pantry.', 250, { growth: 1.36 }]],
     b: [['sail', 'Sail fin', 'Sheds heat. Abilities come back sooner.', 45, { cool: .75 }], ['spine', 'Spine plates', 'A row of blades. Whoever shoots you gets hurt too.', 220, { cool: .7, spikes: 1 }]] },
   { id: 'tail', name: 'Tail', root: 'Whip tail', a: [['club', 'Club tail', 'Each stomp also swings a club behind you.', 40, { back: 1 }], ['mace', 'Spiked mace', 'A wider, meaner swing.', 170, { back: 1.8 }]],
@@ -20,9 +22,9 @@ export const PARTS = [
 ];
 export const NODES = {}; for (const p of PARTS) { for (const k of ['a', 'b']) p[k].forEach(([id, name, text, cost, stats], i) => { NODES[id] = { id, part: p.id, name, text, cost, stats, line: k, tier: i + 1, from: i ? p[k][0][0] : null }; }); if (p.c) { const [id, name, text, cost, stats, need] = p.c; NODES[id] = { id, part: p.id, name, text, cost, stats, line: 'c', tier: 3, need, from: null }; } }
 export const canBuy = (n, g, marks) => !g.own.includes(n.id) && (!n.from || g.own.includes(n.from)) && (!n.need || marks.includes(n.need));
-export function stats(on) { const s = { ...BASE }, add = ['reach', 'hp', 'limit']; for (const id of Object.values(on)) { const n = NODES[id]; if (!n) continue; for (const k in n.stats) { const v = n.stats[k]; if (add.includes(k)) s[k] = Math.max(s[k], v); else if (['armor', 'regen', 'spikes', 'back', 'lure', 'crush'].includes(k)) s[k] = Math.max(s[k] || 0, v); else s[k] *= v; } } return s; }
+export function stats(on) { const s = { ...BASE }, add = ['reach', 'hp', 'limit']; for (const id of Object.values(on)) { const n = NODES[id]; if (!n) continue; for (const k in n.stats) { const v = n.stats[k]; if (add.includes(k)) s[k] = Math.max(s[k], v); else if (['armor', 'regen', 'spikes', 'back', 'lure', 'crush', 'swim', 'skate'].includes(k)) s[k] = Math.max(s[k] || 0, v); else s[k] *= v; } } return s; }
 const NAMES = { hp: 'Health', armor: 'Armour', speed: 'Speed', limit: 'Stomp size', growth: 'Growth', ep: 'Evo points', reach: 'Trunk reach', stomp: 'Stomp width', slam: 'Mega stomp', charge: 'Charge', horn: 'Trumpet', regen: 'Healing', sneak: 'Stealth', cool: 'Cooldowns' };
-export function compare(on, n) { const a = stats(on), b = stats({ ...on, [n.part]: n.id }), out = []; for (const k in NAMES) if (Math.abs(a[k] - b[k]) > 1e-6) { const f = k === 'armor' ? v => Math.round(v * 100) + '%' : k === 'hp' ? v => v : k === 'regen' ? v => v.toFixed(1) + '/s' : k === 'reach' ? v => v.toFixed(1) + ' body lengths' : k === 'sneak' ? v => Math.round(100 / v) + '%' : v => Math.round(v * 100) + '%'; const up = k === 'cool' ? b[k] < a[k] : k === 'sneak' ? b[k] < a[k] : b[k] > a[k]; out.push([NAMES[k], f(a[k]), f(b[k]), up]); } return out; }
+export function compare(on, n) { const a = stats(on), b = stats({ ...on, [n.part]: n.id }), out = []; for (const k in NAMES) if (Math.abs(a[k] - b[k]) > 1e-6) { const f = k === 'armor' ? v => Math.round(v * 100) + '%' : k === 'hp' ? v => v : k === 'regen' ? v => v.toFixed(1) + '/s' : k === 'reach' ? v => v.toFixed(1) + ' body lengths' : k === 'sneak' ? v => Math.round(100 / v) + '%' : v => Math.round(v * 100) + '%'; const up = k === 'cool' ? b[k] < a[k] : k === 'sneak' ? b[k] < a[k] : b[k] > a[k]; out.push([NAMES[k], f(a[k]), f(b[k]), up]); } const water = s => s.skate ? 'walk on it' : s.swim ? 'swim' : 'wade only'; if (water(a) !== water(b)) out.push(['Deep water', water(a), water(b), !!(b.swim || b.skate)]); if (a.sea !== b.sea) out.push(['Speed at sea', Math.round(a.sea * 100) + '%', Math.round(b.sea * 100) + '%', b.sea > a.sea]); return out; }
 export function body(on, owned) {
   const v = p => on[p] || '', is = id => Object.values(on).includes(id), baby = Math.max(0, 1 - owned / 5), star = is('star'), ck = v('coat');
   return {
@@ -30,7 +32,7 @@ export function body(on, owned) {
     trunk: v('trunk'), trunkLen: v('trunk') === 'long' ? 1.24 : v('trunk') === 'nozzle' ? 1.16 : 1, trunkR: { thick: 1.24, horn: 1.34, nozzle: 1.05 }[v('trunk')] || 1, flare: v('trunk') === 'nozzle' ? 1 : v('trunk') === 'horn' ? .45 : 0,
     fur: ck === 'wool' ? 1 : ck === 'frost' ? 1.18 : ck === 'bare' || ck === 'plate' ? 0 : star ? 1.1 : .62, skirt: ck === 'wool' ? .8 : ck === 'frost' ? 1.15 : star ? 1 : .1, plates: ck === 'plate',
     ear: v('ears'), earK: { fan: 1.35, wing: 1.62, snug: .62, radar: 1.05 }[v('ears')] || 1.02, leg: { runner: 1.24, stilt: 1.62, quake: .97 }[v('legs')] || 1, legR: { pillar: 1.22, quake: 1.34, runner: .86, stilt: .7 }[v('legs')] || 1, foot: { pillar: 1.12, quake: 1.42 }[v('legs')] || 1,
-    back: v('back'), tail: v('tail'),
+    back: v('back'), tail: v('tail'), feet: v('feet'),
     look: star ? { fur: 0x180830, tip: 0xd070ff, cosmic: .85 } : ck === 'frost' ? { fur: 0x26130a, tip: 0x8a4c20, frost: .85 } : ck === 'wool' ? { fur: 0x3a1c0d, tip: 0xa8602a } : { fur: 0x5a3318, tip: 0xb87a42 },
   };
 }

@@ -1,5 +1,5 @@
 import { PARTS, NODES, canBuy, compare, species } from './genes.js';
-// The evolution screen: seven little trees, one per body part. Pick a node to see it on the creature before you pay.
+// The evolution screen: eight little trees, one per body part. Pick a node to see it on the creature before you pay.
 export class EvoPanel {
   constructor(root, api) { this.root = root; this.api = api; this.sel = null; root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n) this.pick(b.dataset.n); else if (b.dataset.r) this.base(b.dataset.r); }); this.el = k => root.querySelector('.' + k); this.el('close').onclick = () => api.close(); this.el('act').onclick = () => this.act(); }
   open() { this.sel = null; this.draw(); }

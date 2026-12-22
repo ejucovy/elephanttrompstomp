@@ -121,7 +121,7 @@ export function groundMaterial() {
       vec3 nn=normalize(vP),e3=nn*${R.toFixed(1)};float px=length(fwidth(e3)),pr=.95,ph=0.;
       #define FD(f) clamp(1.3-px*f,0.,1.)
       float n1=ifb(e3*.09,4),n2=mix(.5,ifb(e3*.7+3.,3),FD(.7)),n3=mix(.5,ivn(e3*9.),FD(5.)),n4=mix(.5,ivn(e3*31.),FD(16.)),n0=ifb(e3*.011+9.,4);
-      float h=landH(nn)+(n0-.5)*.05+(n1-.5)*.012*FD(.02),wt=wetH(nn),land=smoothstep(.498,.498+.0012+px*.0004,h),cd=smoothstep(.82,.86,abs(nn.x)+(wt-.5)*.12+(n1-.5)*.03);
+      float h=landH(nn)+(n0-.5)*.05+(n1-.5)*.012,wt=wetH(nn),land=smoothstep(.498,.498+.0012+px*.0004,h),cd=smoothstep(.82,.86,abs(nn.x)+(wt-.5)*.12+(n1-.5)*.03);
       vec3 grs=mix(vec3(.045,.085,.016),vec3(.15,.155,.035),n1);grs=mix(grs,vec3(.21,.18,.06),smoothstep(.55,.75,n2)*.5);grs=mix(grs,vec3(.028,.07,.018),smoothstep(.5,.4,wt)*.6);
       vec3 dirt=mix(vec3(.13,.085,.05),vec3(.25,.175,.105),n2);float di=smoothstep(.6,.72,ivn(e3*.16+40.)*.6+n1*.4);vec3 lc=mix(grs,dirt,di);
       vec3 sand=mix(vec3(.33,.235,.12),vec3(.44,.34,.19),n2)*(.85+.3*sin(dot(e3,vec3(1.1,.4,.9))*2.+n1*14.)*.3*FD(1.)+.1);lc=mix(lc,sand,smoothstep(.53,.6,wt+(n0-.5)*.1));lc=mix(lc,vec3(.21,.18,.15)*(.6+.8*n2),smoothstep(.6,.74,n0)*.6);

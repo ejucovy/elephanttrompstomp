@@ -61,18 +61,18 @@ function sculpt(F, J) {
 
 const SKINF = /* glsl */`
 // wrinkle height plus the masks used for colour: x height, y cracks, z folds and trunk rings
-vec3 hide(vec3 p,float tr,float al){float n=vn(p*7.)*.6+vn(p*15.)*.4;vec2 v=voro(p*vec3(44.,72.,44.)+n*5.);float cr=(1.-smoothstep(.0,.34,v.y-v.x))*(.35+.65*vn(p*5.+9.));
- float fo=pow(abs(sin(p.y*62.+n*13.+p.x*15.)),5.)*(1.-tr);float ri=tr*pow(.5+.5*sin(al*210.+n*6.),3.);
+vec3 hide(vec3 p,float tr,float al,float st){float n=vn(p*7.)*.6+vn(p*15.)*.4;vec2 v=voro(p*vec3(44.,72.,44.)+n*5.);float cr=(1.-smoothstep(.0,.34,v.y-v.x))*(.35+.65*vn(p*5.+9.));
+ float fo=pow(abs(sin(p.y*70.+n*5.+p.x*9.+vn(p*26.)*1.6)),6.)*(.3+.7*vn(p*9.+4.))*(1.-tr)*st;float ri=tr*pow(.5+.5*sin(al*210.+n*6.),3.);
  return vec3(-(cr*.0011+fo*.0017+ri*.0034)+vn(p*70.)*.0007,cr,max(fo,ri));}
 vec3 bump3(vec3 n,float h,float hx,float hy,vec3 vp){vec3 sx=dFdx(vp),sy=dFdy(vp),a=cross(sy,n),b=cross(n,sx);float d=dot(sx,a);return normalize(abs(d)*n-sign(d)*((hx-h)*a+(hy-h)*b)+n*1e-9);}
 `;
 const SKIN = /* glsl */`
- vec3 p=vR,px=dFdx(vR),py=dFdy(vR); float tr=vX.y; float pr=.72,ph=0.; vec3 h0=hide(p,tr,vX.z); float hx=hide(p+px,tr,vX.z+dFdx(vX.z)).x,hy=hide(p+py,tr,vX.z+dFdy(vX.z)).x;
+ vec3 p=vR,px=dFdx(vR),py=dFdy(vR); float tr=vX.y; float pr=.72,ph=0.; vec3 fc=cross(px,py);float st=smoothstep(.45,.9,length(fc.xz)/max(length(fc),1e-12));vec3 h0=hide(p,tr,vX.z,st); float hx=hide(p+px,tr,vX.z+dFdx(vX.z),st).x,hy=hide(p+py,tr,vX.z+dFdy(vX.z),st).x;
  float fade=clamp(1.25-(length(px)+length(py))*42.,0.,1.); hx=mix(h0.x,hx,fade); hy=mix(h0.x,hy,fade);
  float n=fbm(p*7.),n2=mix(.5,fbm(p*31.),fade);
  vec3 base=mix(vec3(.15,.133,.12),vec3(.3,.265,.235),n*.75+n2*.35); base=mix(base,vec3(.27,.175,.11),smoothstep(.45,.72,fbm(p*3.+5.))*.55);
  base=mix(base,vec3(.3,.215,.14),smoothstep(.22,.0,p.y)*.6);
- base*=1.-(.3*h0.y+.34*h0.z)*mix(.6,1.,fade);
+ base*=1.-(.3*h0.y+.2*h0.z)*mix(.6,1.,fade);
  float pk=smoothstep(.56,.74,fbm(p*17.+3.))*vX.w; base=mix(base,vec3(.46,.27,.22),pk*.5);
  float ao=vX.x; base*=mix(.4,1.,ao); pr=mix(.8,.56,n2);`;
 const COSMIC = /* glsl */`
@@ -106,6 +106,8 @@ export class Elephant {
     this.nail = this.patch(new T.MeshStandardMaterial(), 3, '', '', 'float pr=.5,ph=0.;vec3 base=vec3(.36,.29,.21)*(.6+.6*fbm(vR*60.));');
     this.ivory = this.patch(new T.MeshPhysicalMaterial({ clearcoat: 0.5, clearcoatRoughness: 0.35 }), 4, '', '', `float g=vX.x;float gr=fbm(vec3(g*7.,vR.yz*70.));float pr=.34+.25*gr,ph=gr*.001;vec3 base=mix(vec3(.8,.68,.47),vec3(.74,.66,.52),gr);base*=.75+.35*gr;base=mix(base,vec3(.32,.19,.09),smoothstep(.22,.0,g)*.75+.3*smoothstep(.55,.75,fbm(vec3(g*30.,vR.yz*12.))));base*=1.-.12*pow(abs(sin(g*85.+gr*3.)),9.);`);
     this.eyeM = this.patch(new T.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.03 }), 5, '', '', 'float pr=.25,ph=0.;float e=1.-vX.x;vec3 base=mix(vec3(.004),mix(vec3(.3,.12,.025),vec3(.09,.03,.008),smoothstep(.1,.42,e)),smoothstep(.035,.075,e));base=mix(base,vec3(.09,.06,.045),smoothstep(.36,.5,e));');
+    this.webM = this.patch(new T.MeshPhysicalMaterial({ side: T.DoubleSide, clearcoat: .6, clearcoatRoughness: .3 }), 7, '', '', 'float pr=.45,ph=0.;float vein=smoothstep(.5,.9,fbm(vR*vec3(60.,20.,60.)));vec3 base=mix(vec3(.3,.16,.12),vec3(.55,.24,.12),vX.x)*(1.-.35*vein);');
+    this.chitin = this.patch(new T.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .18 }), 8, '', '', 'float pr=.3,ph=0.;vec3 base=mix(vec3(.02,.018,.016),vec3(.12,.05,.02),fbm(vR*40.));');
     this.plumeM = this.patch(new T.MeshPhysicalMaterial({ side: T.DoubleSide, iridescence: 1, iridescenceIOR: 1.5, roughness: .4 }), 6, '', '', `vec2 f=vec2(vX.x-.5,vX.y);float e=length((f-vec2(0.,.8))*vec2(1.,2.6));float br=.75+.25*sin((f.y*2.-abs(f.x))*90.);float pr=.38,ph=0.;vec3 base=mix(vec3(.02,.17,.1),vec3(.12,.26,.05),f.y);base=mix(base,vec3(.42,.22,.04),smoothstep(.36,.33,e));base=mix(base,vec3(.01,.3,.36),smoothstep(.27,.24,e));base=mix(base,vec3(.01,.012,.12),smoothstep(.15,.12,e));base*=br*(1.-.5*smoothstep(.04,.0,abs(f.x)));`);
     // Shell fur: one instanced draw, every instance a slightly larger skin with ever fewer strands surviving.
     this.furM = this.patch(new T.MeshStandardMaterial({ envMapIntensity: 0.55 }), 2, `
@@ -177,6 +179,13 @@ export class Elephant {
     // horn, bone and membrane that ride on the skeleton
     const ivo = (geo, bone, x = 0.5) => { geo.computeVertexNormals(); geo.setAttribute('aX', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 4).fill(x), 4)); return attach(geo, this.ivory, bone); }, hornM = geo => { geo.setAttribute('aX', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 4).fill(1), 4)); return geo; };
     const top = (x, z = 0) => { let y = 1.8; for (; y > 0.3; y -= 0.004) if (f(x, y, z) < 0) break; return y; };
+    if (F.feet === 'web' || F.feet === 'otter') J.legs.forEach((lg, k) => { // membrane stretched over long toes
+      const big = F.feet === 'otter' ? 1.35 : 1, rad = (0.2 + 0.05 * F.foot) * big, nt = 4, nu = nt * 6, nv = 7, p = [], X = [], I = [], c = [lg[3][0] - 0.02, 0, lg[3][2]]; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = i / nu, v = j / nv, a = (u - 0.5) * 2.0, toe = Math.abs(Math.cos(u * nt * Math.PI)), r = rad * v * (0.82 + 0.18 * toe); p.push(c[0] + Math.cos(a) * r, 0.045 * (1 - v) + 0.007 + 0.012 * toe * (1 - v * 0.6), c[2] + Math.sin(a) * r); X.push(0.5 + 0.5 * v, 0.6, 0, 0.5 + 0.5 * v); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; I.push(a, a + 1, b, a + 1, b + 1, b); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aX', new T.Float32BufferAttribute(X, 4)); g.setIndex(I); g.computeVertexNormals(); attach(g, this.webM, B.legs[k][2]);
+      for (let i = 0; i <= nt; i++) { const a = (i / nt - 0.5) * 2.0, h = new T.ConeGeometry(0.011, 0.05, 8); h.rotateZ(-Math.PI / 2); h.rotateY(-a); h.translate(c[0] + Math.cos(a) * rad * 1.02, 0.017, c[2] + Math.sin(a) * rad * 1.02); attach(hornM(h), this.nail, B.legs[k][2]); } });
+    if (F.feet === 'skater' || F.feet === 'storm') J.legs.forEach((lg, k) => { // jointed insect toes with a fringe of hair, resting flat on the surface
+      const long = F.feet === 'storm' ? 0.36 : 0.29, side = k % 2 ? -1 : 1, c = new T.Vector3(lg[3][0], 0.07, lg[3][2]); for (const a of [-0.5, 0.35, 1.2, 2.1]) { const d = new T.Vector3(Math.cos(a), 0, side * Math.sin(a)), knee = c.clone().addScaledVector(d, 0.13 + 0.04 * F.foot).setY(0.13), tip = c.clone().addScaledVector(d, long).setY(0.012); for (const [p, q, r0, r1] of [[c, knee, 0.02, 0.013], [knee, tip, 0.014, 0.005]]) { const v = q.clone().sub(p), g = new T.CylinderGeometry(r1, r0, v.length(), 8); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.clone().normalize())); const m = p.clone().add(q).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); attach(hornM(g), this.chitin, B.legs[k][2]); }
+        for (let i = 0; i < 9; i++) for (const s of [1, -1]) { const o = knee.clone().lerp(tip, 0.45 + i * 0.062), e = new T.Vector3(-d.z * s, 0.0, d.x * s).addScaledVector(d, 0.7).normalize(), g = new T.CylinderGeometry(0.0006, 0.0022, 0.05, 4); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), e)); g.translate(o.x + e.x * 0.025, Math.max(0.008, o.y), o.z + e.z * 0.025); attach(hornM(g), this.chitin, B.legs[k][2], false); } } });
     if (F.tusk === 'shovel') { const g = new T.PlaneGeometry(1, 1, 14, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i) + 0.5, w = p.getX(i) * 2, q = J.h(0.86 + 0.27 * u - 0.05 * w * w * u, 0.665 - 0.13 * u + 0.05 * w * w + 0.05 * u * u, w * (0.055 + 0.075 * u)); p.setXYZ(i, ...q); } const g2 = g.clone(), n = p.count; g.computeVertexNormals(); const both = new T.BufferGeometry(), A = [...p.array], I = [...g.index.array], nn = g.attributes.normal; for (let i = 0; i < n; i++) A.push(p.getX(i) - nn.getX(i) * 0.016, p.getY(i) - nn.getY(i) * 0.016, p.getZ(i)); for (let i = 0; i < g2.index.count; i += 3) I.push(I[i] + n, I[i + 2] + n, I[i + 1] + n); const W = 15, H = 13, rim = []; for (let i = 0; i < W; i++) rim.push(i); for (let j = 1; j < H; j++) rim.push(j * W + W - 1); for (let i = W - 2; i >= 0; i--) rim.push((H - 1) * W + i); for (let j = H - 2; j > 0; j--) rim.push(j * W); rim.forEach((r, i) => { const q = rim[(i + 1) % rim.length]; I.push(r, q, r + n, q, q + n, r + n, r, r + n, q, q, r + n, q + n); }); both.setAttribute('position', new T.Float32BufferAttribute(A, 3)); both.setIndex(I); ivo(both, B.head, 0.45); }
     if (F.plates) for (let i = 0; i < 9; i++) for (const s of [0, 1, -1, 2, -2]) { const x = 0.34 - i * 0.097 + (s % 2 ? 0.045 : 0), z = s * 0.088; if (Math.abs(x) > 0.46) continue; const y = top(x, z), g = new T.ConeGeometry(0.062, 0.07, 6, 2); g.scale(1.05, 1, 0.92); g.rotateX(s * 0.36); g.translate(x, y + 0.014, z); attach(hornM(g), this.nail, B.body); }
     if (F.back === 'spine') for (let i = 0; i < 11; i++) { const x = 0.42 - i * 0.092, k = Math.sin((i + 1.5) / 13 * 3.14), s = i % 2 ? 1 : -1, g = new T.ConeGeometry(0.075, 0.13 + 0.2 * k, 4, 5); g.scale(1, 1, 0.22); g.rotateX(s * 0.16); g.translate(x, top(x) + 0.045 + 0.075 * k, s * 0.022); attach(hornM(g), this.nail, B.body); }
@@ -214,15 +223,16 @@ export class Elephant {
   gulp() { this.gulps.push(0); }
   play(type, dur) { this.act = { type, t: 0, dur, hit: false }; }
   // reach: 0..1 how much the trunk is grabbing food
-  update(dt, speed, reach, tuck = 0) {
+  update(dt, speed, reach, tuck = 0, carry = 0) {
     const { B, J, y0 } = this.cur; this.t += dt; const t = this.t; this.speed += (speed - this.speed) * Math.min(1, dt * 8);
-    const v = Math.min(this.speed / 2.6, 2.2); this.phase += dt * (3.2 + v * 4.6) * Math.min(1, v * 3);
+    const v = Math.min(this.speed / 2.6, 2.2); this.phase += (this.dir || 1) * dt * (3.2 + v * 4.6) * Math.min(1, v * 3);
     const amp = Math.min(0.52, v * 0.42) / Math.sqrt(this.cur.F.leg); let lift = 0, pitch = 0, fold = 0, plant = 0; const a = this.act; let ev = null;
     if (a) {
       a.t += dt; const k = a.t / a.dur;
       if (a.type === 'stomp') { const r = k < 0.42 ? sm(0, 0.36, k) : 1 - sm(0.42, 0.56, k); pitch = 0.42 * r - 0.07 * sm(0.5, 0.58, k) * (1 - sm(0.58, 0.95, k)); fold = r; if (k > 0.53 && !a.hit) { a.hit = true; ev = 'stomp'; } }
       else if (a.type === 'slam') { const j = sat((k - 0.18) / 0.44); lift = k < 0.18 ? -0.1 * sm(0, 0.18, k) : 4 * j * (1 - j) * 1.15 * (this.cur.F.ear === 'wing' ? 1.7 : 1); pitch = 0.32 * Math.sin(j * 3.14) * (1 - j) - 0.12 * sm(0.4, 0.62, k) * (1 - sm(0.66, 1, k)); fold = Math.sin(j * 3.14) * 0.8; if (k > 0.62 && !a.hit) { a.hit = true; ev = 'slam'; } }
       else if (a.type === 'trumpet') { plant = Math.sin(sat(k) * 3.14); pitch = 0.1 * plant; if (k > 0.2 && !a.hit) { a.hit = true; ev = 'trumpet'; } }
+      else if (a.type === 'throw') { carry = k < 0.42 ? 1 + 0.4 * sm(0, 0.4, k) : 1.4 * (1 - sm(0.42, 0.66, k)); pitch = 0.12 * sm(0, 0.4, k) * (1 - sm(0.45, 0.8, k)); if (k > 0.52 && !a.hit) { a.hit = true; ev = 'throw'; } }
       if (k >= 1) this.act = null;
     }
     const bob = Math.sin(this.phase * 2) * 0.012 * Math.min(1, v), br = Math.sin(t * 1.6) * 0.004;
@@ -239,8 +249,8 @@ export class Elephant {
     const eat = this.gulps.length ? 1 : 0, mouth = eat * (1 - reach);
     const R = [[.03, .02, .02, .03, .04, .05, .06, .06], [.3, .2, .08, 0, .02, .12, .22, .22], [.62, .3, -.35, -.62, -.66, -.6, -.4, -.2], [1.05, .45, .3, .2, .1, -.05, -.3, -.4]];
     for (let k = 0; k < 8; k++) {
-      let y = R[0][k] + Math.sin(t * 1.3 - k * 0.55) * 0.045 + Math.sin(this.phase - k * 0.5) * 0.05 * v; y = L(y, R[1][k] + Math.sin(t * 9 + k) * 0.03, reach); y = L(y, R[2][k], Math.max(mouth, tuck * (1 - reach))); y = L(y, R[3][k], Math.max(plant, fold * 0.45));
-      this.pose[k] += (y - this.pose[k]) * Math.min(1, dt * 11); B.trunk[k].rotation.z = this.pose[k]; B.trunk[k].rotation.x = Math.sin(t * 0.9 - k * 0.6) * 0.05 * (1 - plant);
+      let y = R[0][k] + Math.sin(t * 1.3 - k * 0.55) * 0.045 + Math.sin(this.phase - k * 0.5) * 0.05 * v; y = L(y, R[1][k] + Math.sin(t * 9 + k) * 0.03, reach); y = L(y, R[2][k], Math.max(mouth, tuck * (1 - reach))); y = L(y, R[3][k], Math.max(plant, fold * 0.45, carry * 0.78));
+      this.pose[k] += (y - this.pose[k]) * Math.min(1, dt * (a?.type === 'throw' ? 26 : 11)); B.trunk[k].rotation.z = this.pose[k]; B.trunk[k].rotation.x = Math.sin(t * 0.9 - k * 0.6) * 0.05 * (1 - plant);
       let s = 1; for (const g of this.gulps) s += 0.42 * Math.exp(-Math.pow((8 - g * 22) - k, 2) * 0.7); B.trunk[k].scale.setScalar(k ? s / this.ps : s); this.ps = s;
     }
     this.gulps = this.gulps.map(g => g + dt).filter(g => g < 0.42);
