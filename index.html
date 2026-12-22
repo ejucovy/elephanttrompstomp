@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Elephant Tromp Stomp</title>
-<meta name="claude:search" content="A 3D browser game, Katamari-style with real-time-strategy overhead controls. You command a woolly elephant-mammoth hybrid: click to move, stomp things flat, eat them with the trunk, grow and transform from a calf in a meadow to a cosmic mammoth that swallows the Earth, the Sun and the universe.">
+<meta name="claude:search" content="A 3D browser game, Katamari-style with real-time-strategy overhead controls. You command a woolly elephant-mammoth hybrid: click to move, stomp things flat and eat them with the trunk in one seamless open world, from a meadow to a whole planet to the universe. Spend evo points on a branching evolution tree of tusks, trunks, ears, legs, backs and tails, with autosave, save slots and save codes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Asap+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -21,8 +21,9 @@
   <div id="tip" aria-hidden="true"></div>
   <footer>
     <canvas id="map" width="168" height="168" aria-label="Minimap. Click to walk there."></canvas>
-    <div id="body"><div class="row"><b id="form"></b><span id="tall"></span></div><div id="bar"><i></i></div><div class="row small"><span id="hint"></span><span id="clock"></span></div></div>
+    <div id="body"><div class="row"><b id="form"></b><span id="tall"></span></div><div id="bar"><i></i></div><div id="hp" title="Health"><i></i></div><div class="row small"><span id="hint"></span><span id="clock"></span></div></div>
     <div id="cmds">
+      <button id="bevo"><b>Evolve</b><kbd>F</kbd><span id="ep">0</span></button>
       <button data-a="slam"><b>Mega stomp</b><kbd>Space</kbd><i></i></button>
       <button data-a="charge"><b>Charge</b><kbd>Q</kbd><i></i></button>
       <button data-a="trumpet"><b>Trumpet</b><kbd>E</kbd><i></i></button>
@@ -33,11 +34,13 @@
 <main id="title">
   <h1>Elephant<br>Tromp<br>Stomp</h1>
   <p>Part elephant, part mammoth, all appetite. Stomp it flat, eat it, grow. Keep going until there is no universe left.</p>
-  <button id="play" disabled>Waking the calf</button>
-  <ul><li><b>Click or tap</b> to walk, or to stomp a thing</li><li><b>Hold</b> to steer. <b>Shift-click</b> to queue orders</li><li><b>Scroll or pinch</b> to zoom, <b>right-drag</b> to turn the view</li></ul>
+  <div class="btns"><button id="play" disabled>Waking the calf</button><button id="fresh" hidden>New world</button><button id="tsaves">Saves</button></div>
+  <ul><li><b>Click or tap</b> to walk, or to stomp a thing</li><li><b>Hold</b> to steer. <b>Shift-click</b> to queue orders</li><li><b>F</b> or <b>Evolve</b> to spend evo points on a new body</li><li><b>Scroll or pinch</b> to zoom, <b>right-drag</b> to turn the view</li></ul>
 </main>
 <section id="end" hidden><h2>You swallowed the universe</h2><p id="endp"></p><ol id="menu"></ol><button id="again">Burp out a new one</button></section>
-<section id="paused" hidden><h2>Paused</h2><button id="resume">Keep stomping</button><button id="restart" class="plain">Start over</button></section>
+<section id="paused" hidden><h2>Paused</h2><button id="resume">Keep stomping</button><button id="psaves">Save or load</button><button id="restart">New world</button></section>
+<section id="saves" hidden><h2>Saves</h2><div id="slots"></div><p id="snote" role="status"></p><div class="code"><label for="codebox">Save code, for moving to another device</label><textarea id="codebox" rows="2" spellcheck="false" placeholder="STOMP1..."></textarea><div class="btns"><button id="codemake">Copy a code</button><button id="codeload">Load this code</button></div></div><button id="sclose">Back</button></section>
+<div id="evo" hidden><div class="panel"><header><h2>Evolve</h2><span class="points"></span><button class="close">Done</button></header><div class="tree"></div><footer><div class="info"></div><button class="act"></button></footer></div></div>
 <section id="fail" hidden><h2>The mammoth needs WebGL 2</h2><p id="failp">This browser could not start 3D graphics. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.</p></section>
 <script type="module" src="src/main.js"></script>
 </body>

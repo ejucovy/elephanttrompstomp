@@ -1,6 +1,6 @@
 # Elephant Tromp Stomp
 
-You are part elephant, part mammoth. Stomp everything flat, eat it with your trunk, and grow from a calf in a meadow until you swallow the Earth, the Sun and the universe.
+You are part elephant, part mammoth. Stomp everything flat, eat it with your trunk, and grow from a calf in a meadow, across one seamless world, until you swallow the Earth, the Sun and the universe.
 
 A 3D browser game: Katamari-style growth with overhead RTS controls. Plain JavaScript modules and a vendored copy of three.js, with no build step. Every model, texture, animation and sound is generated in code.
 
@@ -17,17 +17,26 @@ npm start            # serves http://localhost:8080 (any static file server work
 | Shift-click | Queue orders |
 | WASD or arrows | Walk |
 | Space, Q, E | Mega stomp, charge, trumpet |
+| F | Open the evolution tree |
 | Scroll or pinch, right-drag | Zoom, turn the view |
 | Esc, M | Pause, mute |
 
-You can stomp anything up to 1.2 times your height. Each world has one landmark: grow big enough, eat it, and you transform into the next form. Trumpeting freezes everything nearby and hoovers up whatever is already flat.
+**World.** One seeded planet you can walk all the way round, streamed in as you go, and then the space it hangs in. There are no levels. At about 11,000 km tall, mega stomp cracks the Earth and you carry on from there. Wild things grow back; towns do not.
+
+**Evolution.** Every bite earns evo points. Seven body parts each fork into two lines, and every part changes both the sculpted body and the stats. Swap between parts you own at any time.
+
+**Saves.** Autosave every 10 seconds, three slots, and a save code you can paste on another device (Esc, then Save or load).
 
 ## Code
 
 | File | What it does |
 | --- | --- |
 | `src/main.js` | Game loop, orders, growth, enemies, camera, HUD |
-| `src/stages.js` | The six worlds: spawn lists, sizes, light, colours. Balance lives here |
+| `src/world.js` | The planet, towns, space and streaming. What lives where, sizes and densities |
+| `src/genes.js` | The evolution tree: parts, costs, stats and body shapes |
+| `src/evo.js` | The evolution screen |
+| `src/collide.js` | Footprints cut from each mesh, exact capsule contact, ray picking |
+| `src/save.js` | Slots, save codes, validation |
 | `src/elephant.js` | Sculpted body, skeleton, shell fur, skin shader, animation |
 | `src/props.js` | Every edible model |
 | `src/sdf.js` | Signed-distance sculpting and surface-net meshing |
@@ -41,7 +50,9 @@ These need Playwright with Chromium:
 
 ```
 node tools/check-models.mjs            # every model builds with valid geometry
-node tools/input-test.mjs              # mouse, keyboard and touch on the real page
-node tools/shot.mjs /tmp run           # a bot plays the whole game to the win screen
-node tools/shot.mjs /tmp stage:2:4     # screenshot world 2 (from 0) at size 4
+node tools/world-test.mjs              # geometry maths, and the same seed gives the same world (no browser)
+node tools/collision-test.mjs 1        # random bodies charging at walls; an independent check looks for overlaps
+node tools/input-test.mjs              # controls, evolution and saves on the real page
+node tools/shot.mjs /tmp run:77        # a bot plays seed 77 to the win screen, checking for overlap every frame
+node tools/shot.mjs /tmp at:city:12    # screenshot a place at a size
 ```

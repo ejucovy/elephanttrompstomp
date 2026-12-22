@@ -21,7 +21,7 @@ function prim(o, x, y, z) {
 }
 
 export function blend(list, k = 0.05) {
-  return (x, y, z) => {
+  const f = (x, y, z) => {
     let d = 1e9;
     for (let i = 0; i < list.length; i++) {
       const e = prim(list[i], x, y, z), kk = list[i].k ?? k;
@@ -30,17 +30,21 @@ export function blend(list, k = 0.05) {
     }
     return d;
   };
+  // the same field restricted to primitives that can matter within r of a point
+  f.local = (x, y, z, r) => { const e = list.map(o => prim(o, x, y, z)); let m = 1e9; for (const v of e) m = Math.min(m, v); return blend(list.filter((o, i) => e[i] < m + r * 3 + 0.16), k); };
+  return f;
 }
 
 export function meshSDF(f, mn, mx, h) {
+  const blk = new Map(), near = (i, j, k) => { if (!f.local) return f; const q = (i >> 2) + 1024 * ((j >> 2) + 1024 * (k >> 2)); let g = blk.get(q); if (!g) blk.set(q, g = f.local(mn[0] + ((i & ~3) + 1.5) * h, mn[1] + ((j & ~3) + 1.5) * h, mn[2] + ((k & ~3) + 1.5) * h, 3.6 * h)); return g; };
   const nx = Math.ceil((mx[0] - mn[0]) / h) + 1, ny = Math.ceil((mx[1] - mn[1]) / h) + 1, nz = Math.ceil((mx[2] - mn[2]) / h) + 1;
   const F = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k), B = 4;
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-    const c = f(mn[0] + (i + 1.5) * h, mn[1] + (j + 1.5) * h, mn[2] + (k + 1.5) * h), far = Math.abs(c) > 7 * h;
+    const c = f(mn[0] + (i + 1.5) * h, mn[1] + (j + 1.5) * h, mn[2] + (k + 1.5) * h), far = Math.abs(c) > 5.5 * h, lf = far ? null : near(i, j, k);
     for (let c2 = k; c2 < Math.min(k + B, nz); c2++) for (let b = j; b < Math.min(j + B, ny); b++) for (let a = i; a < Math.min(i + B, nx); a++)
-      F[id(a, b, c2)] = far ? c : f(mn[0] + a * h, mn[1] + b * h, mn[2] + c2 * h);
+      F[id(a, b, c2)] = far ? c : lf(mn[0] + a * h, mn[1] + b * h, mn[2] + c2 * h);
   }
-  const vid = new Int32Array(F.length).fill(-1), pos = [], idx = [], g = new Float32Array(8);
+  const vid = new Int32Array(F.length).fill(-1), pos = [], idx = [], own = [], g = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     let m = 0;
     for (let c = 0; c < 8; c++) { g[c] = F[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]; if (g[c] < 0) m |= 1 << c; }
@@ -53,7 +57,7 @@ export function meshSDF(f, mn, mx, h) {
       const t = g[c] / (g[c] - g[e]);
       sx += (c & 1) + (ax === 0 ? t : 0); sy += (c >> 1 & 1) + (ax === 1 ? t : 0); sz += (c >> 2) + (ax === 2 ? t : 0); n++;
     }
-    vid[id(i, j, k)] = pos.length / 3;
+    vid[id(i, j, k)] = pos.length / 3; own.push(near(i, j, k));
     pos.push(mn[0] + (i + sx / n) * h, mn[1] + (j + sy / n) * h, mn[2] + (k + sz / n) * h);
   }
   const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; flip ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d); };
@@ -63,13 +67,13 @@ export function meshSDF(f, mn, mx, h) {
     if (s !== F[id(i, j + 1, k)] < 0) quad(vid[id(i - 1, j, k - 1)], vid[id(i - 1, j, k)], vid[id(i, j, k)], vid[id(i, j, k - 1)], !s);
     if (s !== F[id(i, j, k + 1)] < 0) quad(vid[id(i - 1, j - 1, k)], vid[id(i, j - 1, k)], vid[id(i, j, k)], vid[id(i - 1, j, k)], !s);
   }
-  const P = new Float32Array(pos), N = new Float32Array(P.length), e = h * 0.35;
-  for (let v = 0; v < P.length; v += 3) for (let it = 0; it < 3; it++) {
+  const P = new Float32Array(pos), N = new Float32Array(P.length), e = h * 0.35, whole = f;
+  for (let v = 0; v < P.length; v += 3) { const f = own[v / 3] || whole; for (let it = 0; it < 3; it++) {
     const x = P[v], y = P[v + 1], z = P[v + 2];
     let a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e);
     const l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l;
     if (it < 2) { const d = Math.max(-h, Math.min(h, f(x, y, z))) * 0.8; P[v] -= a * d; P[v + 1] -= b * d; P[v + 2] -= c * d; }
     N[v] = a; N[v + 1] = b; N[v + 2] = c;
-  }
+  } }
   return { pos: P, nor: N, idx };
 }

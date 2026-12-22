@@ -1,9 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
+import { LANDGLSL, R } from './world.js';
 
-// Uniforms shared by every material.
+// Uniforms shared by every material. uF turns the player's local frame into planet coordinates.
 export const U = {
-  uTime: { value: 0 }, uFocus: { value: new T.Vector3() }, uBend: { value: 0 }, uS: { value: 1 },
-  uSun: { value: new T.Vector3(0.5, 0.7, 0.3) }, uVoid: { value: 0 },
+  uTime: { value: 0 }, uS: { value: 1 }, uSun: { value: new T.Vector3(0.62, 0.62, 0.42).normalize() }, uVoid: { value: 0 }, uF: { value: new T.Matrix3() }, uSeed: { value: 1 }, uBumps: { value: Array.from({ length: 14 }, () => new T.Vector4()) },
+  uK: { value: 0 }, uK2: { value: 0 }, uOdo: { value: new T.Vector2() }, uMask: { value: null }, uCrack: { value: 0 },
+  uPC: { value: [0, 1].map(() => new T.Vector3(0, -1, 0)) }, uPE: { value: [0, 1].map(() => new T.Vector3(1, 0, 0)) }, uPZ: { value: [0, 1].map(() => new T.Vector3(0, 0, 1)) }, uPP: { value: [0, 1].map(() => new T.Vector4()) }, uPT: { value: [0, 0] },
 };
 
 export const NOISE = /* glsl */`
@@ -21,20 +23,8 @@ export const BUMP = /* glsl */`
 vec3 bumpN(vec3 n,float h,vec3 vp){vec3 sx=dFdx(vp),sy=dFdy(vp);vec3 a=cross(sy,n),b=cross(n,sx);float d=dot(sx,a);
  vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(d)*n-g+n*1e-9);}
 `;
-// Drops everything away from the player on a parabola, so late in a stage the ground reads as a planet.
-const BEND = /* glsl */`
-#include <project_vertex>
-{ vec4 bw=vec4(transformed,1.);
-#ifdef USE_INSTANCING
- bw=instanceMatrix*bw;
-#endif
- bw=modelMatrix*bw; vec2 bd=bw.xz-uFocus.xz;
- mvPosition.xyz-=(viewMatrix*vec4(0.,1.,0.,0.)).xyz*dot(bd,bd)*uBend; gl_Position=projectionMatrix*mvPosition; }
-`;
-export function bend(sh) {
-  sh.uniforms.uFocus = U.uFocus; sh.uniforms.uBend = U.uBend; sh.uniforms.uTime = U.uTime; sh.uniforms.uS = U.uS;
-  sh.vertexShader = 'uniform vec3 uFocus;uniform float uBend,uTime,uS;\n' + sh.vertexShader.replace('#include <project_vertex>', BEND);
-  sh.fragmentShader = 'uniform float uTime,uS;uniform vec3 uFocus;\n' + sh.fragmentShader;
+export function common(sh) {
+  sh.uniforms.uTime = U.uTime; sh.uniforms.uS = U.uS; sh.vertexShader = 'uniform float uTime,uS;\n' + sh.vertexShader; sh.fragmentShader = 'uniform float uTime,uS;\n' + sh.fragmentShader;
 }
 
 // ---------- One physically based material for every edible thing. "mat" = roughness, metalness, emissive (-1 = tintable), pattern+param
@@ -42,7 +32,7 @@ export const PAT = { plain: 0, wood: 1, brick: 2, glass: 3, roof: 4, leaf: 5, ro
 export function propMaterial() {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1 });
   m.onBeforeCompile = sh => {
-    bend(sh);
+    common(sh);
     sh.vertexShader = 'attribute vec4 mat;attribute vec4 aInst;varying vec4 vMat;varying vec4 vInst;varying vec3 vO,vON;varying float vSc;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vMat=mat;vInst=aInst;vO=position;vON=normal;
@@ -101,8 +91,8 @@ export function propMaterial() {
 // Additive billboards and discs attached to props: nebulae, coronas, spiral arms, accretion discs.
 export function glowMaterial() {
   return new T.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { uFocus: U.uFocus, uBend: U.uBend, uTime: U.uTime },
-    vertexShader: `attribute vec3 aCorner;attribute float aKind;attribute vec3 color;attribute vec4 aInst;uniform vec3 uFocus;varying vec2 vC;varying vec3 vCol;varying float vK,vS;
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { uTime: U.uTime },
+    vertexShader: `attribute vec3 aCorner;attribute float aKind;attribute vec3 color;attribute vec4 aInst;varying vec2 vC;varying vec3 vCol;varying float vK,vS;
     void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);float sx=length(instanceMatrix[0].xyz),sy=length(instanceMatrix[1].xyz);vC=aCorner.xy;vCol=color;vK=aKind;vS=aInst.x;
      vec4 mv; if(aKind<.5){mv=viewMatrix*w;mv.xy+=aCorner.xy*aCorner.z*vec2(sx,mix(sy,sx,.3));}else{w=modelMatrix*instanceMatrix*vec4(position+vec3(aCorner.x,0.,aCorner.y)*aCorner.z,1.);mv=viewMatrix*w;}
      gl_Position=projectionMatrix*mv;}`,
@@ -116,71 +106,66 @@ export function glowMaterial() {
   });
 }
 
-// ---------- Ground
-export function groundMaterial(kind, st, map) {
+// ---------- Ground: the whole planet, drawn as a disc of rings centred under the player and tightest at their feet
+export function planetGeometry() {
+  const nr = 120, ns = 144, p = [], ix = []; for (let i = 0; i <= nr; i++) { const t = i / nr, th = i === 0 ? 0 : 0.00025 * Math.pow(Math.PI / 0.00025, t); for (let j = 0; j <= ns; j++) { const a = j / ns * Math.PI * 2; p.push(Math.sin(th) * Math.cos(a) * R, Math.cos(th) * R, Math.sin(th) * Math.sin(a) * R); } }
+  for (let i = 0; i < nr; i++) for (let j = 0; j < ns; j++) { const a = i * (ns + 1) + j, b = a + ns + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map(v => v / R), 3)); g.setIndex(ix); return g;
+}
+export function groundMaterial() {
   const m = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.7 });
-  m.defines = { KIND: kind };
   m.onBeforeCompile = sh => {
-    bend(sh);
-    Object.assign(sh.uniforms, { uP: { value: st.pitch || 24 }, uHW: { value: st.hw || 2 }, uR: { value: st.radius }, uMist: { value: new T.Color(st.fog) }, uMap: { value: map || null } });
-    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    sh.fragmentShader = 'varying vec3 vW;uniform float uP,uHW,uR;uniform vec3 uMist;uniform sampler2D uMap;\n' + NOISE + BUMP + sh.fragmentShader
+    common(sh); for (const k of ['uF', 'uSeed', 'uBumps', 'uPC', 'uPE', 'uPZ', 'uPP', 'uPT', 'uK', 'uCrack']) sh.uniforms[k] = U[k];
+    sh.vertexShader = 'uniform mat3 uF;varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=uF*position;');
+    sh.fragmentShader = 'varying vec3 vP;uniform float uK,uCrack;uniform vec3 uPC[2],uPE[2],uPZ[2];uniform vec4 uPP[2];uniform float uPT[2];\n' + NOISE + LANDGLSL + BUMP + sh.fragmentShader
       .replace('#include <color_fragment>', /* glsl */`
-      vec2 g=vW.xz;float px=length(fwidth(g));float pr=.95,ph=0.;vec3 base;vec3 e3=vec3(g,0.);
-      float n1=fbm(e3*.09),n2=fbm(e3*.7+3.),n3=mix(.5,vn(e3*9.),clamp(1.3-px*5.,0.,1.)),n4=mix(.5,vn(e3*31.),clamp(1.3-px*16.,0.,1.));
-      #if KIND==0
-       base=mix(vec3(.045,.085,.016),vec3(.15,.155,.035),n1);base=mix(base,vec3(.21,.18,.06),smoothstep(.55,.75,n2)*.55);float di=smoothstep(.6,.72,fbm(e3*.16+40.));vec3 dirt=mix(vec3(.13,.085,.05),vec3(.25,.175,.105),n2);
-       base=mix(base,dirt,di);base*=(.45+.5*n3+.45*n4)*(.75+.5*mix(.5,vn(e3*90.),clamp(1.3-px*45.,0.,1.)));ph=(n2*.25+n3*.03+n4*.012);
-      #elif KIND==1 || KIND==2
-       vec2 c=abs(mod(g+uP*.5,uP)-uP*.5);float d=min(c.x,c.y),al=c.x<c.y?g.y:g.x;float road=1.-smoothstep(uHW-px,uHW+px,d);float wk=(KIND==1?.75:.9);float walk=(1.-smoothstep(uHW+wk-px,uHW+wk+px,d))*(1.-road);
-       vec3 asp=vec3(.045,.045,.048)*(.7+.35*n2+.35*n4+.2*n3);asp*=1.-.35*smoothstep(.012,.0,abs(fbm(e3*.55)-.5))*clamp(1.-px*3.,0.,1.);
-       float cross_=step(max(c.x,c.y),uHW);float mk=(1.-smoothstep(.05,.05+px,d))*step(.5,fract(al/2.4))*(1.-cross_);float ed=(1.-smoothstep(.035,.035+px,abs(d-uHW*.88)))*(1.-cross_);
-       float zb=step(uHW+.15,max(c.x,c.y))*step(max(c.x,c.y),uHW+1.)*road*step(.5,fract((c.x<c.y?g.x:g.y)*1.5));
-       asp=mix(asp,vec3(.62,.6,.52)*(.7+.4*n3),max(max(mk,ed*.7),zb)*.85);
-       vec2 sl=abs(fract(g*1.3)-.5);vec3 pav=vec3(.3,.285,.26)*(.65+.3*n2+.25*n3)*(1.-.45*smoothstep(.47,.5,max(sl.x,sl.y))*clamp(1.-px*4.,0.,1.));
-       #if KIND==1
-       vec3 lawn=mix(vec3(.04,.09,.018),vec3(.1,.135,.035),n1)*(.6+.5*n3+.4*n4);lawn*=.9+.2*step(.5,fract(g.x*.6));base=mix(lawn,pav,walk);pr=.95;
-       #else
-       vec3 lot=vec3(.15,.155,.16)*(.55+.5*n2+.3*n3);base=mix(lot,pav,walk);
-       #endif
-       base=mix(base,asp,road);pr=mix(.95,.72-.25*smoothstep(.55,.7,n2),road);ph=(n4*.008+n3*.012)*(1.-.5*road)+(1.-road)*.06;
-      #else
-       vec2 uv=g/(uR*3.)+.5;float h=texture2D(uMap,uv).r;h+=(fbm(e3*.35)-.5)*.09+(fbm(e3*1.7)-.5)*.035;float land=smoothstep(.498,.503,h);
-       float hum=fbm(e3*.06+7.);vec3 lc=mix(vec3(.04,.095,.022),vec3(.34,.245,.12),smoothstep(.46,.6,hum));lc=mix(lc,vec3(.2,.16,.12),smoothstep(.6,.7,h));lc*=.55+.6*n2+.3*n3;lc=mix(vec3(.45,.36,.22),lc,smoothstep(.503,.522,h));
-       float cold=smoothstep(uR*.72,uR*.86,abs(g.y)+(n2-.5)*14.);lc=mix(lc,vec3(.75,.8,.86),cold);
-       vec3 sea=mix(vec3(.004,.022,.06),vec3(.01,.12,.15),smoothstep(.4,.5,h));sea=mix(sea,vec3(.55,.62,.62),smoothstep(.489,.498,h+.006*sin(uTime*.8+n1*30.))*.55);
-       base=mix(sea,lc,land);pr=mix(.16,.95,land);ph=land*(h*2.2+n2*.3+n3*.05)+(1.-land)*.02*sin(g.x*3.+uTime+n2*9.)*sin(g.y*2.6-uTime*.8+n3);
-      #endif
-      float far_=smoothstep(uR*1.02,uR*1.4,length(g));base=mix(base,uMist*.55,far_);pr=mix(pr,1.,far_);
+      vec3 nn=normalize(vP),e3=nn*${R.toFixed(1)};float px=length(fwidth(e3)),pr=.95,ph=0.;
+      #define FD(f) clamp(1.3-px*f,0.,1.)
+      float n1=ifb(e3*.09,4),n2=mix(.5,ifb(e3*.7+3.,3),FD(.7)),n3=mix(.5,ivn(e3*9.),FD(5.)),n4=mix(.5,ivn(e3*31.),FD(16.)),n0=ifb(e3*.011+9.,4);
+      float h=landH(nn)+(n0-.5)*.05+(n1-.5)*.012*FD(.02),wt=wetH(nn),land=smoothstep(.498,.498+.0012+px*.0004,h),cd=smoothstep(.82,.86,abs(nn.x)+(wt-.5)*.12+(n1-.5)*.03);
+      vec3 grs=mix(vec3(.045,.085,.016),vec3(.15,.155,.035),n1);grs=mix(grs,vec3(.21,.18,.06),smoothstep(.55,.75,n2)*.5);grs=mix(grs,vec3(.028,.07,.018),smoothstep(.5,.4,wt)*.6);
+      vec3 dirt=mix(vec3(.13,.085,.05),vec3(.25,.175,.105),n2);float di=smoothstep(.6,.72,ivn(e3*.16+40.)*.6+n1*.4);vec3 lc=mix(grs,dirt,di);
+      vec3 sand=mix(vec3(.33,.235,.12),vec3(.44,.34,.19),n2)*(.85+.3*sin(dot(e3,vec3(1.1,.4,.9))*2.+n1*14.)*.3*FD(1.)+.1);lc=mix(lc,sand,smoothstep(.53,.6,wt+(n0-.5)*.1));lc=mix(lc,vec3(.21,.18,.15)*(.6+.8*n2),smoothstep(.6,.74,n0)*.6);
+      lc*=(.45+.5*n3+.45*n4)*(.75+.5*mix(.5,ivn(e3*90.),FD(45.)));lc=mix(sand*1.15,lc,smoothstep(.503,.515,h));lc=mix(lc,vec3(.74,.79,.86)*(.8+.25*n2+.1*n4),cd);
+      float dp=smoothstep(.36,.498,h);vec3 sea=mix(vec3(.004,.022,.06),vec3(.012,.125,.155),dp*dp);sea=mix(sea,vec3(.6,.66,.66),smoothstep(.4935,.4985,h+.0016*sin(uTime*.9+n1*40.))*(.35+.5*n2));sea=mix(sea,vec3(.62,.7,.76)*(.75+.4*n1),cd*smoothstep(.46,.52,n0+(h-.45)*2.));
+      vec3 base=mix(sea,lc,land);pr=mix(mix(.14,.4,smoothstep(1.,30.,px)),.95,land);ph=land*(n2*.22+n3*.03+n4*.012)*FD(.5)+(1.-land)*.018*FD(.6)*(sin(e3.x*3.+uTime+n2*9.)*sin(e3.z*2.6-uTime*.8+n3*2.)+sin(e3.y*4.1+uTime*1.3));
+      for(int k=0;k<2;k++){vec4 P=uPP[k];if(P.x<=0.)continue;vec3 t=nn-uPC[k]*dot(nn,uPC[k]);float st=length(t);if(dot(nn,uPC[k])<.5)continue;vec2 g=vec2(dot(t,uPE[k]),dot(t,uPZ[k]))/max(st,1e-7)*asin(min(st,1.))*${R.toFixed(1)};float dc=length(g);float town=1.-smoothstep(P.x-.6-px,P.x+.6+px,dc);if(town<=0.)continue;
+       float uP=P.y,uHW=P.z,wk=P.w;vec2 c=abs(mod(g+uP*.5,uP)-uP*.5);float d=min(c.x,c.y),al=c.x<c.y?g.y:g.x,road=1.-smoothstep(uHW-px,uHW+px,d),walk=(1.-smoothstep(uHW+wk-px,uHW+wk+px,d))*(1.-road),xr=step(max(c.x,c.y),uHW);
+       vec3 asp=vec3(.05,.05,.053)*(.7+.35*n2+.35*n4+.2*n3);asp*=1.-.35*smoothstep(.012,.0,abs(ivn(e3*.55)-.5))*FD(3.);float mk=(1.-smoothstep(.09,.09+px,d))*step(.5,fract(al/4.))*(1.-xr),ed=(1.-smoothstep(.07,.07+px,abs(d-uHW*.9)))*(1.-xr),mc=max(c.x,c.y),zb=step(uHW+.3,mc)*step(mc,uHW+2.6)*road*step(.5,fract((c.x<c.y?g.x:g.y)*.8));
+       asp=mix(asp,vec3(.62,.6,.52)*(.7+.4*n3),max(max(mk,ed*.7),zb)*.85*FD(1.2));vec2 sl=abs(fract(g*.8)-.5);vec3 pav=vec3(.3,.29,.27)*(.65+.3*n2+.25*n3)*(1.-.45*smoothstep(.475,.5,max(sl.x,sl.y))*FD(3.));
+       vec3 lot=uPT[k]>.5?vec3(.16,.16,.16)*(.55+.5*n2+.3*n3):mix(vec3(.04,.09,.018),vec3(.1,.135,.035),n1)*(.6+.5*n3+.4*n4)*(.9+.2*step(.5,fract(g.x*.35)));vec3 tc=mix(mix(lot,pav,walk),asp,road);base=mix(base,tc,town);pr=mix(pr,mix(.95,.72-.2*smoothstep(.55,.7,n2),road),town);ph=mix(ph,(n4*.008+n3*.012)*(1.-.5*road)+(1.-road)*.08*FD(1.),town);}
+      vec3 emi=vec3(.1,.32,1.)*pow(1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.),3.5)*uK*1.6;
+      if(uCrack>0.){vec2 v=voro(nn*5.);float ck=smoothstep(.02+.16*uCrack,.0,v.y-v.x)*smoothstep(0.,.15,uCrack);base*=1.-ck;emi+=vec3(5.,1.1,.15)*ck*uCrack;}
       diffuseColor.rgb=base;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pr;')
-      .replace('#include <normal_fragment_maps>', 'normal=bumpN(normal,ph,-vViewPosition);');
+      .replace('#include <normal_fragment_maps>', 'normal=bumpN(normal,ph,-vViewPosition);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=emi;');
   };
   return m;
 }
 
-// The fabric of spacetime: a glowing lattice that sags under the player.
-export function gridMaterial(col) {
+// The fabric of spacetime: a glowing lattice that sags under the player. Lives in the player's frame, scrolls by uAt.
+export function gridMaterial() {
   return new T.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...U, uCol: { value: new T.Color(col) } },
-    vertexShader: `uniform vec3 uFocus;uniform float uS;varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vD=length(w.xz-uFocus.xz)/uS;w.y-=uS*.75/(1.+vD*vD*1.4);w.y-=.02*uS;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform vec3 uCol;uniform float uS,uTime,uVoid;varying vec3 vW;varying float vD;
-    float ln(vec2 g){vec2 f=abs(fract(g-.5)-.5)/fwidth(g);return 1.-min(min(f.x,f.y)/1.3,1.);}
-    void main(){float l=ln(vW.xz*.5)*.5*smoothstep(5.,1.5,uS)+ln(vW.xz*.1)*.8;float f=exp(-vD*.2);float w=.6+.6*exp(-pow(vD-mod(uTime*3.,18.),2.));gl_FragColor=vec4(uCol*l*f*w*.5*(1.-uVoid),1.);}`,
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...U, uAt: { value: new T.Vector2() }, uOn: { value: 0 } },
+    vertexShader: `uniform float uS;varying vec2 vL;varying float vD;void main(){vec3 p=position*uS;vL=p.xz/uS;vD=length(vL);p.y-=uS*.75/(1.+vD*vD*1.4)+.02*uS;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform vec2 uAt;uniform float uS,uTime,uVoid,uOn,uK2;varying vec2 vL;varying float vD;
+    float ln(float k){vec2 f=abs(fract(fract(uAt/k)+vL*uS/k-.5)-.5)/fwidth(vL*uS/k);return 1.-min(min(f.x,f.y)/1.3,1.);}
+    void main(){float o=log(uS)/log(4.),b=pow(4.,floor(o))*2.,m=fract(o);float l=ln(b)*.5*(1.-m)+ln(b*4.)*.8;float w=.6+.6*exp(-pow(vD-mod(uTime*3.,18.),2.));gl_FragColor=vec4(mix(vec3(.02,.1,.5),vec3(.25,.04,.55),uK2)*l*exp(-vD*.2)*w*uOn*.6*(1.-uVoid),1.);}`,
   });
 }
 
-export function skyMaterial(st) {
-  const c = x => ({ value: new T.Color(x) });
+// Day sky that thins into space (uK), then into the coloured deep field between galaxies (uK2).
+export function skyMaterial() {
   return new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { uTime: U.uTime, uSun: U.uSun, uVoid: U.uVoid, uA: c(st.sky[0]), uB: c(st.sky[1]), uG: c(st.sky[2]), uSpace: { value: st.space || 0 }, uSunC: c(st.sunColor) },
+    side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { uTime: U.uTime, uS: U.uS, uSun: U.uSun, uVoid: U.uVoid, uK: U.uK, uK2: U.uK2, uGlare: { value: 1 }, uDay: { value: 0.5 } },
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}',
-    fragmentShader: `uniform vec3 uSun,uA,uB,uG,uSunC;uniform float uSpace,uTime,uVoid;varying vec3 vD;${NOISE}
-    void main(){vec3 d=normalize(vD);vec3 c;float s=max(dot(d,normalize(uSun)),0.);
-     if(uSpace<.5){c=mix(uB,uA,pow(clamp(d.y,0.,1.),.45));float cl=smoothstep(.5,.8,fbm(d/max(d.y+.15,.08)*1.6));c=mix(c,vec3(1.)*.9*max(uB.g,.5),cl*.6*smoothstep(0.,.2,d.y));c=mix(c,uG,smoothstep(.02,-.1,d.y));c+=uSunC*(pow(s,900.)*30.+pow(s,24.)*.35+pow(s,5.)*.12);}
-     else{float n=fbm(d*2.2+3.),m=fbm(d*4.6+n*2.4);c=mix(uA,uB,smoothstep(.3,.72,m))*pow(n,1.6)*3.4;c+=uG*pow(smoothstep(.42,.8,fbm(d*3.3+n*2.+9.)),1.6)*2.6;c*=.35+.9*vn(d*9.+m*5.);
-      for(int i=0;i<3;i++){float k=70.+float(i)*75.;vec3 q=d*k,id=floor(q);vec3 h=hash3(id+float(i)*31.);float r=length(fract(q)-.5-(h-.5)*.6);c+=step(.93,h.x)*smoothstep(.16,.0,r)*mix(vec3(.6,.75,1.),vec3(1.,.75,.5),h.y)*(.4+h.z*3.);}
-      if(uSpace<1.5)c+=uSunC*(pow(s,700.)*18.+pow(s,40.)*.3);}
+    fragmentShader: `uniform vec3 uSun;uniform float uS,uK,uK2,uTime,uVoid,uGlare,uDay;varying vec3 vD;${NOISE}
+    void main(){vec3 d=normalize(vD),c=vec3(0.);float s=max(dot(d,normalize(uSun)),0.);
+     if(uK<1.){vec3 A=mix(vec3(.028,.16,.55),vec3(.05,.12,.36),uDay),B=mix(vec3(.48,.62,.75),vec3(.86,.55,.36),uDay),S=mix(vec3(1.,.9,.72),vec3(1.,.62,.32),uDay);c=mix(B,A,pow(clamp(d.y,0.,1.),.45));float cl=smoothstep(.5,.8,fbm(d/max(d.y+.15,.08)*1.6+uTime*.004));c=mix(c,mix(vec3(.9),S,.4)*.95,cl*.6*smoothstep(0.,.2,d.y));c=mix(c,mix(mix(vec3(.08,.09,.03),B*.35,.3),mix(B*.55,A*.8,smoothstep(0.,-.7,d.y)),smoothstep(18.,70.,uS)),smoothstep(.02,-.1,d.y));c+=S*(pow(s,900.)*30.*uGlare+pow(s,24.)*.35+pow(s,5.)*.12);}
+     if(uK>0.){float n=fbm(d*2.2+3.),m=fbm(d*4.6+n*2.4);vec3 a=mix(vec3(.0012,.0024,.012),vec3(.0037,.0018,.02),uK2),b=mix(vec3(.023,.013,.098),vec3(.1,.012,.22),uK2),g=mix(vec3(.006,.034,.14),vec3(.007,.08,.19),uK2);
+      vec3 q=mix(a,b,smoothstep(.3,.72,m))*pow(n,1.6)*3.4+g*pow(smoothstep(.42,.8,fbm(d*3.3+n*2.+9.)),1.6)*2.6;q*=.35+.9*vn(d*9.+m*5.);
+      for(int i=0;i<3;i++){float k=70.+float(i)*75.;vec3 r=d*k,id=floor(r);vec3 h=hash3(id+float(i)*31.);float l=length(fract(r)-.5-(h-.5)*.6);q+=step(.93,h.x)*smoothstep(.16,.0,l)*mix(vec3(.6,.75,1.),vec3(1.,.75,.5),h.y)*(.4+h.z*3.);}
+      q+=vec3(1.,.9,.75)*(1.-uK2)*uGlare*(pow(s,700.)*14.+pow(s,40.)*.25);c=mix(c,q,uK);}
      gl_FragColor=vec4(c*(1.-uVoid),1.);}`,
   });
 }

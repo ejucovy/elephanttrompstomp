@@ -1,14 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import { el, rc, blend, meshSDF } from './sdf.js';
 import { PAT as P } from './materials.js';
+import { buildHulls } from './collide.js';
 
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd();
 const C = new T.Color(), V = new T.Vector3(), M4 = new T.Matrix4(), M3 = new T.Matrix3();
 // Collects primitives into one vertex-coloured geometry.
 class K {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.g = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.g = []; this.parts = []; this.loose = []; }
   put(geo, o, pos = [0, 0, 0], rot = [0, 0, 0], sc = 1) {
-    const s = typeof sc === 'number' ? [sc, sc, sc] : sc, b = this.p.length / 3, a = geo.attributes.position, n = geo.attributes.normal, fn = typeof o.c === 'function';
+    const s = typeof sc === 'number' ? [sc, sc, sc] : sc, i0 = this.i.length, b = this.p.length / 3, a = geo.attributes.position, n = geo.attributes.normal, fn = typeof o.c === 'function';
     M4.compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...s)); M3.getNormalMatrix(M4);
     if (!fn) C.set(o.c ?? 0xffffff);
     for (let i = 0; i < a.count; i++) {
@@ -16,7 +17,7 @@ class K {
       V.fromBufferAttribute(n, i).applyMatrix3(M3).normalize(); this.n.push(V.x, V.y, V.z); this.c.push(C.r, C.g, C.b); this.m.push(o.r ?? 0.85, o.m ?? 0, o.e ?? 0, (o.p ?? 0) + (o.q ?? 0));
     }
     const ix = geo.index; if (ix) for (let i = 0; i < ix.count; i++) this.i.push(ix.getX(i) + b); else for (let i = 0; i < a.count; i++) this.i.push(i + b);
-    return this;
+    if (!this.ghost) this.parts.push([i0, this.i.length]); return this;
   }
   box(o, w, h, d, x = 0, y = 0, z = 0, rot, bev = 0.06) { return this.put(rbox(w, h, d, Math.min(w, h, d) * bev * 2), o, [x, y, z], rot); }
   cyl(o, r1, r2, h, x = 0, y = 0, z = 0, rot, seg = 16) { return this.put(new T.CylinderGeometry(r1, r2, h, seg), o, [x, y, z], rot); }
@@ -24,16 +25,17 @@ class K {
   tor(o, R, r, x, y, z, rot, a = 24) { return this.put(new T.TorusGeometry(R, r, 8, a), o, [x, y, z], rot); }
   lathe(o, pts, x = 0, y = 0, z = 0, seg = 20, sc = 1) { return this.put(new T.LatheGeometry(pts.map(q => new T.Vector2(q[0], q[1])), seg), o, [x, y, z], undefined, sc); }
   sdf(o, list, h, mn, mx, k = 0.05) { const f = Array.isArray(list) ? blend(list, k) : list, r = meshSDF(f, mn, mx, h), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(r.nor, 3)); g.setIndex(r.idx); return this.put(g, o); }
-  quad(o, a, b, c, d) { const s = this.p.length / 3; C.set(o.c); const n = new T.Vector3().subVectors(new T.Vector3(...b), new T.Vector3(...a)).cross(new T.Vector3().subVectors(new T.Vector3(...c), new T.Vector3(...a))).normalize(); for (const v of [a, b, c, d]) { this.p.push(...v); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.m.push(o.r ?? 0.85, o.m ?? 0, o.e ?? 0, (o.p ?? 0) + (o.q ?? 0)); } this.i.push(s, s + 1, s + 2, s, s + 2, s + 3, s + 2, s + 1, s, s + 3, s + 2, s); return this; }
+  quad(o, a, b, c, d) { const s = this.p.length / 3; C.set(o.c); const n = new T.Vector3().subVectors(new T.Vector3(...b), new T.Vector3(...a)).cross(new T.Vector3().subVectors(new T.Vector3(...c), new T.Vector3(...a))).normalize(); for (const v of [a, b, c, d]) { this.p.push(...v); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.m.push(o.r ?? 0.85, o.m ?? 0, o.e ?? 0, (o.p ?? 0) + (o.q ?? 0)); } this.i.push(s, s + 1, s + 2, s, s + 2, s + 3, s + 2, s + 1, s, s + 3, s + 2, s); this.loose.push(this.i.length - 12); return this; }
   // canopy of individual leaves whose normals follow the crown, so it lights like real foliage
   leaves(col, n, cx, cy, cz, rx, ry, rz, sz) {
+    const i0 = this.i.length;
     for (let i = 0; i < n; i++) {
       const u = rr(-1, 1), a = rr(0, 6.283), q = Math.sqrt(1 - u * u), l = 0.62 + 0.42 * Math.pow(rnd(), 0.5) * (0.8 + 0.3 * Math.sin(a * 3 + u * 5)), d = new T.Vector3(q * Math.cos(a), u, q * Math.sin(a));
       const c = [cx + d.x * rx * l, cy + d.y * ry * l, cz + d.z * rz * l], t = new T.Vector3(rr(-1, 1), rr(-0.6, 0.6), rr(-1, 1)).normalize(), b = new T.Vector3().crossVectors(t, d).normalize().addScaledVector(d, rr(-0.5, 0.5)), s = sz * rr(0.7, 1.35), st = this.p.length / 3;
       C.set(col).multiplyScalar(rr(0.65, 1.3) * (0.55 + 0.45 * l)); d.x += rr(-.3, .3); d.y += 0.25; d.normalize();
       for (const [e, f] of [[-1, 0], [0, -0.5], [1, 0], [0, 0.5]]) { this.p.push(c[0] + (t.x * e + b.x * f) * s, c[1] + (t.y * e + b.y * f) * s, c[2] + (t.z * e + b.z * f) * s); this.n.push(d.x, d.y, d.z); this.c.push(C.r, C.g, C.b); this.m.push(0.6, 0, 0, P.leaf); }
       this.i.push(st, st + 1, st + 2, st, st + 2, st + 3, st + 2, st + 1, st, st + 3, st + 2, st);
-    } return this;
+    } this.parts.push([i0, this.i.length]); return this;
   }
   glow(kind, col, size, x, y, z, mul = 1) { this.g.push({ kind, col, size, x, y, z, mul }); return this; }
   done(ground = true) {
@@ -44,7 +46,10 @@ class K {
       const p = [], c = [], k = [], cl = [], ix = []; this.g.forEach((q, i) => { C.set(q.col); for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push((q.x - ox) * s, (q.y - oy) * s, (q.z - oz) * s); c.push(e, f, q.size * s); k.push(q.kind); cl.push(C.r * q.mul, C.g * q.mul, C.b * q.mul); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
       gl = new T.BufferGeometry(); gl.setAttribute('position', new T.Float32BufferAttribute(p, 3)); gl.setAttribute('aCorner', new T.Float32BufferAttribute(c, 3)); gl.setAttribute('aKind', new T.Float32BufferAttribute(k, 1)); gl.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); gl.setIndex(ix);
     }
-    return { geo: g, glow: gl, rad: Math.max(w, d) * s / 2, h: h * s, w: w * s, d: d * s };
+    const ix = this.i.slice(), parts = this.parts.slice(); if (this.loose.length) { const a0 = ix.length; for (const q of this.loose) for (let i = q; i < q + 6; i++) ix.push(this.i[i]); parts.push([a0, ix.length]); }
+    const P3 = g.attributes.position.array; let rad = 0; for (let i = 0; i < P3.length; i += 3) rad = Math.max(rad, Math.hypot(P3[i], P3[i + 2]));
+    let hulls = buildHulls(P3, ix, parts); if (!hulls.length) { const q = new Float64Array(24), r = rad * .7; for (let i = 0; i < 12; i++) { q[i * 2] = Math.cos(i * .5236) * r; q[i * 2 + 1] = Math.sin(i * .5236) * r; } hulls = [{ p: q, y0: 0, y1: h * s, cx: 0, cz: 0, r }]; }
+    return { hulls, geo: g, glow: gl, rad, h: h * s, w: w * s, d: d * s };
   }
 }
 function rbox(w, h, d, r) {
@@ -152,7 +157,7 @@ def('sun', 'The Sun', k => { ball(k, { c: 0xff9a30, p: P.sun, e: 3.2, q: .5 }, 6
 const star = (id, n, c, h) => def(id, n, k => { ball(k, { c, p: P.sun, e: 4, q: .1 }, 24); k.glow(0, h, 1.5, 0, .5, 0, 1); });
 star('reddwarf', 'Red dwarf', 0xff5a28, 0xff3a10); star('bluestar', 'Blue giant', 0x8ab8ff, 0x3a70ff); star('yellowstar', 'Star', 0xffc868, 0xff9a30);
 const puffs = (k, n, cols, sx, sy, sz, s, m) => { for (let i = 0; i < n; i++) k.glow(0, cols[rnd() * cols.length | 0], rr(.6, 1.2) * s, rr(-1, 1) * sx, .5 + rr(-1, 1) * sy, rr(-1, 1) * sz, m * rr(.5, 1.2)); };
-const stars = (k, n, f, sz = .006) => { for (let i = 0; i < n; i++) { const p = f(i), c = [0xfff0d0, 0xa8c8ff, 0xffb070, 0xffffff][rnd() * 4 | 0]; k.put(new T.TetrahedronGeometry(sz * rr(.6, 1.6)), { c, e: rr(2, 7) }, p, [rnd() * 3, rnd() * 3, 0]); } };
+const stars = (k, n, f, sz = .006) => { k.ghost = 1; for (let i = 0; i < n; i++) { const p = f(i), c = [0xfff0d0, 0xa8c8ff, 0xffb070, 0xffffff][rnd() * 4 | 0]; k.put(new T.TetrahedronGeometry(sz * rr(.6, 1.6)), { c, e: rr(2, 7) }, p, [rnd() * 3, rnd() * 3, 0]); } k.ghost = 0; };
 const ballPt = (r, pw = 1.6) => { const u = rr(-1, 1), a = rr(0, 6.283), q = Math.sqrt(1 - u * u), l = r * Math.pow(rnd(), pw); return [q * Math.cos(a) * l, .5 + u * l, q * Math.sin(a) * l]; };
 def('nebula', 'Nebula', k => { stars(k, 90, () => ballPt(.5, .6)); puffs(k, 16, [0xff3a80, 0x4a50ff, 0x30c8d8, 0xff8a40], .3, .16, .26, .3, .42); });
 def('cluster', 'Star cluster', k => { stars(k, 420, () => ballPt(.5, 1.5), .008); k.glow(0, 0xffc890, .45, 0, .5, 0, .7); });
