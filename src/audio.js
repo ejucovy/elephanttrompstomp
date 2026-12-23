@@ -26,11 +26,21 @@ export class Sound {
     const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 27; lg.gain.value = 26; l.connect(lg); l.start(t); l.stop(t + d);
     for (const m of [1, 1.503, 2.01]) { const o = c.createOscillator(), f = 330 * m / Math.pow(size, 0.35); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.7, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.18); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.6); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + d); lg.connect(o.frequency); o.connect(b); o.start(t); o.stop(t + d); }
   }
+  at(t) { return this.c ? this.c.currentTime + t : 0; }
+  boom(k = 1) { this.tone(150, 22, .5 + .4 * k, .9 * k); this.hiss(1400, .5, .5 + .5 * k, .6 * k); this.hiss(300, .6, .9 + .6 * k, .5 * k); }
+  creak(k = 1) { for (let i = 0; i < 4; i++) this.tone(140 - i * 14, 90 - i * 8, .1, .06 + .04 * Math.min(1, k), 'sawtooth', this.at(i * .09)); }
+  clack(n) { const f = 260 * Math.pow(1.07, Math.min(n, 24)); this.tone(f, f * 1.5, .1, .25, 'triangle'); }
+  fart() { const f = 70 + Math.random() * 70; for (let i = 0; i < 5; i++) this.tone(f * (1 + Math.random() * .5), f * .6, .07, .16, 'sawtooth', this.at(i * .045)); this.hiss(500, 1.5, .3, .22, 'bandpass'); }
+  burp() { for (let i = 0; i < 9; i++) this.tone(95 + 25 * Math.sin(i) , 70, .075, .26, 'sawtooth', this.at(i * .05)); this.hiss(420, 2, .5, .3, 'bandpass'); }
+  squeak(k = 1) { for (let i = 0; i < 3; i++) this.tone(1500 * k, 2600 * k, .09, .12, 'triangle', this.at(i * .11)); }
+  pop() { this.tone(500, 1300, .12, .16); this.tone(900, 1900, .1, .1, 'sine', this.at(.1)); }
+  cheer(n = 10) { const N = Math.min(7, 3 + (n / 12 | 0)); for (let i = 0; i < N; i++) this.tone(392 * Math.pow(2, [0, 4, 7, 12, 16, 19, 24][i] / 12), 392 * Math.pow(2, [0, 4, 7, 12, 16, 19, 24][i] / 12), .22, .16, 'triangle', this.at(i * .07)); }
+  power() { for (let i = 0; i < 8; i++) this.tone(196 * Math.pow(2, i / 6), 196 * Math.pow(2, (i + 2) / 6), .14, .14, 'square', this.at(i * .045)); this.trumpet(.8); }
   evolve() { for (let i = 0; i < 14; i++) this.tone(110 * Math.pow(2, [0, 3, 7, 10, 12][i % 5] / 12 + (i / 5 | 0)), 112 * Math.pow(2, [0, 3, 7, 10, 12][i % 5] / 12 + (i / 5 | 0)), 0.5, 0.1, 'triangle', this.c ? this.c.currentTime + i * 0.09 : 0, this.mus); this.hiss(3000, 0.5, 1.6, 0.18); }
   // stomping percussion and a walking bass that gets slower, lower and stranger as you grow
-  music(stage, heat) {
+  music(stage, heat, rush = 1) {
     const c = this.c; if (!c || c.state !== 'running') return; if (this.next < c.currentTime - 1) this.next = c.currentTime;
-    const bpm = [112, 118, 108, 96, 84, 72][stage], root = [55, 55, 49, 43.65, 41.2, 36.7][stage], sc = stage < 3 ? [0, 3, 5, 7, 10] : [0, 2, 3, 7, 8];
+    const bpm = [112, 118, 108, 96, 84, 72][stage] * rush, root = [55, 55, 49, 43.65, 41.2, 36.7][stage], sc = stage < 3 ? [0, 3, 5, 7, 10] : [0, 2, 3, 7, 8];
     while (this.next < c.currentTime + 0.15) {
       const t = this.next, s = this.step++ % 32, bar = this.step / 32 | 0, n = k => root * Math.pow(2, k / 12), h = (s * 7 + bar * 5) % 11, m = this.mus;
       if (s % 8 === 0 || (s % 16 === 11)) this.tone(95, 38, 0.3, 0.75, 'sine', t, m);
