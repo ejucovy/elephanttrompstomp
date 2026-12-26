@@ -26,7 +26,15 @@ npm start            # serves http://localhost:8080 (any static file server work
 
 **Loose things.** Bales, boulders, cars and even moons that are too big to eat roll or slide when you push them, and stay where you leave them. Thrown things damage what they hit. A stomped hydrant sprays water for good.
 
-**Mayhem.** Eating fills a meter that ends in a rampage. Tall things topple into each other, vehicles and fuel barrels chain-explode, and snacks fall from the sky: lost calves (up to eight join your herd and stomp for you), golden peanuts, ghost chillies and fizzy pop. Dares pay evo points. Giant mice turn up as you grow; dodge the dash, then stomp them while they are dizzy.
+**Choices.** The game is meant to be played at your own pace; nothing is on a clock.
+
+- *Diet.* Your last ten bites set how fast you grow: a mix pays up to 40% extra, one kind of food pays 40% less.
+- *Alarm.* Eating in towns raises it. Each level pays 20% more evo points and makes defenders shoot more often. Lie low and it fades. Being knocked out costs half your unspent points.
+- *Landmarks.* Toppling, throwing or blowing up something heavy against one weakens it, up to five times, so you can take it at two thirds of the usual size. Point at a tall thing to see where it would fall.
+- *Herd.* Up to eight calves, three orders: together (more strength), forage (more food), guard (block shots).
+- *Snacks.* Up to three saved for when you want them: golden peanut (rampage), ghost chilli (fire stampede), fizzy pop (fizz blast).
+- *Plans.* Pick one of three goals, each with its own reward.
+- *Giant mice.* They warn you first. They run in straight lines, so choose where to stand.
 
 **Water.** The sea has a depth. You can wade as far as your legs allow; webbed feet let you swim and water-strider feet let you walk on top.
 
@@ -42,7 +50,7 @@ npm start            # serves http://localhost:8080 (any static file server work
 | `src/world.js` | The planet, towns, space and streaming. What lives where, sizes and densities |
 | `src/genes.js` | The evolution tree: parts, costs, stats and body shapes |
 | `src/evo.js` | The evolution screen |
-| `src/fun.js` | Rampages, dominoes, explosions, the herd, snacks, dares, the mouse |
+| `src/fun.js` | Diet, alarm, landmarks, dominoes, explosions, the herd, snacks, plans, the mouse |
 | `src/collide.js` | Footprints cut from each mesh, exact capsule contact, ray picking |
 | `src/save.js` | Slots, save codes, validation |
 | `src/elephant.js` | Sculpted body, skeleton, shell fur, skin shader, animation |

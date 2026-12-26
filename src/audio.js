@@ -30,8 +30,8 @@ export class Sound {
   boom(k = 1) { this.tone(150, 22, .5 + .4 * k, .9 * k); this.hiss(1400, .5, .5 + .5 * k, .6 * k); this.hiss(300, .6, .9 + .6 * k, .5 * k); }
   creak(k = 1) { for (let i = 0; i < 4; i++) this.tone(140 - i * 14, 90 - i * 8, .1, .06 + .04 * Math.min(1, k), 'sawtooth', this.at(i * .09)); }
   clack(n) { const f = 260 * Math.pow(1.07, Math.min(n, 24)); this.tone(f, f * 1.5, .1, .25, 'triangle'); }
-  fart() { const f = 70 + Math.random() * 70; for (let i = 0; i < 5; i++) this.tone(f * (1 + Math.random() * .5), f * .6, .07, .16, 'sawtooth', this.at(i * .045)); this.hiss(500, 1.5, .3, .22, 'bandpass'); }
-  burp() { for (let i = 0; i < 9; i++) this.tone(95 + 25 * Math.sin(i) , 70, .075, .26, 'sawtooth', this.at(i * .05)); this.hiss(420, 2, .5, .3, 'bandpass'); }
+  whoosh() { this.hiss(900, .7, .4, .2, 'bandpass'); this.hiss(240, .6, .35, .2); }
+  fizz() { this.pop(); this.hiss(5200, .8, .55, .16, 'highpass'); this.tone(160, 60, .22, .3); }
   squeak(k = 1) { for (let i = 0; i < 3; i++) this.tone(1500 * k, 2600 * k, .09, .12, 'triangle', this.at(i * .11)); }
   pop() { this.tone(500, 1300, .12, .16); this.tone(900, 1900, .1, .1, 'sine', this.at(.1)); }
   cheer(n = 10) { const N = Math.min(7, 3 + (n / 12 | 0)); for (let i = 0; i < N; i++) this.tone(392 * Math.pow(2, [0, 4, 7, 12, 16, 19, 24][i] / 12), 392 * Math.pow(2, [0, 4, 7, 12, 16, 19, 24][i] / 12), .22, .16, 'triangle', this.at(i * .07)); }

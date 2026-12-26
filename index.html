@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Elephant Tromp Stomp</title>
-<meta name="claude:search" content="A 3D browser game, Katamari-style with real-time-strategy overhead controls. You command a woolly elephant-mammoth hybrid: click to move, stomp things flat and eat them with the trunk, roll what is too big, and pick things up and throw them, in one seamless open world, from a meadow to a whole planet to the universe. Buildings topple like dominoes, cars chain-explode, a herd of calves follows you, power-up snacks trigger rampages and rocket farts, and giant mice attack. Spend evo points on a branching evolution tree of tusks, trunks, ears, legs, feet, backs and tails, with autosave, save slots and save codes.">
+<meta name="claude:search" content="A 3D browser game, Katamari-style with real-time-strategy overhead controls. You command a woolly elephant-mammoth hybrid: click to move, stomp things flat and eat them with the trunk, roll what is too big, and pick things up and throw them, in one seamless open world, from a meadow to a whole planet to the universe. Strategy comes from a varied diet, town alarm levels, weakening landmarks with toppled towers and explosions, herd orders, saved snacks and plans you choose. Spend evo points on a branching evolution tree of tusks, trunks, ears, legs, feet, backs and tails, with autosave, save slots and save codes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Asap+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <canvas id="view" aria-label="Game view. Click the ground to walk, click a thing to stomp it."></canvas>
 <div id="hud" hidden>
   <header>
-    <div id="quest"><b id="qname"></b><span id="qtext"></span><p id="dare" hidden><span></span><b></b></p></div>
+    <div id="quest"><b id="qname"></b><span id="qtext"></span><button id="dare"><span>Choose a plan</span><b>T</b></button><div id="alarm" hidden><b></b><i></i><i></i><i></i><i></i></div></div>
     <div id="combo"><b></b><i><u></u></i></div>
     <nav><button id="bpause">Pause</button><button id="bmute" aria-pressed="false">Sound on</button></nav>
   </header>
@@ -21,9 +21,10 @@
   <div id="tip" aria-hidden="true"></div>
   <div id="pops" aria-hidden="true"></div>
   <div id="mouse" hidden><b>Giant mouse</b><i></i><i></i><i></i></div>
+  <div id="tools"><button id="bherd" hidden><b></b><kbd>H</kbd></button><div id="pouch"><button hidden><b></b><kbd>1</kbd></button><button hidden><b></b><kbd>2</kbd></button><button hidden><b></b><kbd>3</kbd></button></div></div>
   <footer>
     <canvas id="map" width="168" height="168" aria-label="Minimap. Click to walk there."></canvas>
-    <div id="body"><div class="row"><b id="form"></b><span id="tall"></span></div><div id="bar"><i></i></div><div id="hp" title="Health"><i></i></div><div class="row small"><span id="hint"></span><span id="herd"></span><span id="clock"></span></div></div>
+    <div id="body"><div class="row"><b id="form"></b><span id="tall"></span></div><div id="bar"><i></i></div><div id="hp" title="Health"><i></i></div><div class="row small"><span id="hint"></span><span id="clock"></span></div></div>
     <div id="cmds">
       <button id="bevo"><b>Evolve</b><kbd>F</kbd><span id="ep">0</span></button>
       <button id="bgrab"><b>Grab</b><kbd>G</kbd></button>
@@ -34,15 +35,16 @@
   </footer>
 </div>
 <div id="card" hidden><h2></h2><p></p></div>
-<div id="shout" aria-live="polite"></div>
+<div id="shout" aria-live="polite"><b></b><span></span></div>
 <main id="title">
   <h1>Elephant<br>Tromp<br>Stomp</h1>
   <p>Part elephant, part mammoth, all appetite. Stomp it flat, eat it, grow. Keep going until there is no universe left.</p>
   <div class="btns"><button id="play" disabled>Waking the calf</button><button id="fresh" hidden>New world</button><button id="tsaves">Saves</button></div>
-  <ul><li><b>Click or tap</b> to walk, or to stomp a thing</li><li><b>Hold</b> to steer. <b>Shift-click</b> to queue orders</li><li><b>G</b> or <b>Grab</b> to pick something up, again to throw it</li><li>Walk into things that are too big to eat to <b>roll</b> them</li><li>Rescue <b>lost calves</b>, grab falling <b>snacks</b>, beware of <b>mice</b></li><li>Deep water stops you until you evolve <b>feet</b> for it</li><li><b>F</b> or <b>Evolve</b> to spend evo points on a new body</li><li><b>Scroll or pinch</b> to zoom, <b>right-drag</b> to turn the view</li></ul>
+  <ul><li><b>Click or tap</b> to walk or stomp. <b>Hold</b> to steer. <b>Shift-click</b> to queue orders</li><li><b>Eat a mix.</b> A varied diet grows you faster than one kind of food</li><li><b>Weaken landmarks</b> early: topple, throw or blow up heavy things against them</li><li><b>Watch the alarm.</b> Towns pay more once it is raised, and shoot more too</li><li><b>G</b> grab and throw, <b>H</b> herd orders, <b>T</b> plans, <b>1 to 3</b> saved snacks, <b>F</b> evolve</li><li><b>Scroll or pinch</b> to zoom, <b>right-drag</b> to turn the view</li></ul>
 </main>
-<section id="end" hidden><h2>You swallowed the universe</h2><p id="endp"></p><ol id="menu"></ol><button id="again">Burp out a new one</button></section>
+<section id="end" hidden><h2>You swallowed the universe</h2><p id="endp"></p><ol id="menu"></ol><button id="again">Start a new universe</button></section>
 <section id="paused" hidden><h2>Paused</h2><button id="resume">Keep stomping</button><button id="psaves">Save or load</button><button id="restart">New world</button></section>
+<section id="plans" hidden><h2>Choose a plan</h2><p>Take your time. There is no clock on any of these.</p><div id="offers"></div><button id="later">Not now</button></section>
 <section id="saves" hidden><h2>Saves</h2><div id="slots"></div><p id="snote" role="status"></p><div class="code"><label for="codebox">Save code, for moving to another device</label><textarea id="codebox" rows="2" spellcheck="false" placeholder="STOMP1..."></textarea><div class="btns"><button id="codemake">Copy a code</button><button id="codeload">Load this code</button></div></div><button id="sclose">Back</button></section>
 <div id="evo" hidden><div class="panel"><header><h2>Evolve</h2><span class="points"></span><button class="close">Done</button></header><div class="tree"></div><footer><div class="info"></div><button class="act"></button></footer></div></div>
 <section id="fail" hidden><h2>The mammoth needs WebGL 2</h2><p id="failp">This browser could not start 3D graphics. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.</p></section>

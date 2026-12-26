@@ -2,7 +2,7 @@
 // stat keys multiply or add onto BASE; look keys drive the sculptor in elephant.js
 export const BASE = { hp: 100, armor: 0, speed: 1, limit: 1.2, growth: 1, ep: 1, reach: 2.3, stomp: 1, slam: 1, charge: 1, horn: 1, regen: 0, sneak: 1, cool: 1, spikes: 0, back: 0, swim: 0, skate: 0, sea: 1 };
 export const PARTS = [
-  { id: 'tusk', name: 'Tusks', root: 'Milk tusks', a: [['lance', 'Ivory lances', 'Long, straight and rude. Charge goes further and hits harder.', 40, { charge: 1.35 }], ['quad', 'Four tusks', 'A second pair from the lower jaw. Stomp things a size class above you.', 220, { limit: 1.38, charge: 1.35 }]],
+  { id: 'tusk', name: 'Tusks', root: 'Milk tusks', a: [['lance', 'Ivory lances', 'Long, straight and sharp. Charge goes further and hits harder.', 40, { charge: 1.35 }], ['quad', 'Four tusks', 'A second pair from the lower jaw. Stomp things a size class above you.', 220, { limit: 1.38, charge: 1.35 }]],
     b: [['spiral', 'Mammoth spirals', 'Great curling sweeps. Everyday stomps reach wider.', 45, { stomp: 1.3 }], ['shovel', 'Shovel jaw', 'A flat scoop of a mouth. Every bite grows you more.', 240, { growth: 1.3, stomp: 1.15 }]] },
   { id: 'trunk', name: 'Trunk', root: 'Calf trunk', a: [['long', 'Long trunk', 'Grabs flattened food from much further off.', 35, { reach: 4 }], ['nozzle', 'Vacuum nozzle', 'A flared bell that inhales anything flat in sight.', 180, { reach: 7.5 }]],
     b: [['thick', 'Gourmand trunk', 'Muscle and nose. Tastes more in every bite: more evo points.', 50, { ep: 1.3 }], ['horn', 'Thunder trunk', 'Trumpets reach twice as far and crush the small fry.', 200, { ep: 1.3, horn: 2, crush: 1 }]] },
